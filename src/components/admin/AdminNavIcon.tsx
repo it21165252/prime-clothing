@@ -1,6 +1,6 @@
 import type { SVGProps } from 'react';
 
-type IconId = 'dashboard' | 'orders' | 'users' | 'products';
+type IconId = 'dashboard' | 'orders' | 'users' | 'products' | 'homepage';
 type P = SVGProps<SVGSVGElement> & { id: IconId };
 
 const base = (props: SVGProps<SVGSVGElement>) => (
@@ -41,6 +41,17 @@ export function AdminNavIcon({ id, ...props }: P) {
             <path d="M2 21c0-4 3-7 7-7" />
             <circle cx="17.5" cy="10.5" r="3.5" />
             <path d="M14 21c.4-2.7 2.4-4.7 5-5.2" />
+          </>
+        ),
+      });
+    case 'homepage':
+      return base({
+        ...props,
+        children: (
+          <>
+            <rect x="3" y="4" width="18" height="6" rx="1" />
+            <rect x="3" y="14" width="8" height="6" rx="1" />
+            <rect x="13" y="14" width="8" height="6" rx="1" />
           </>
         ),
       });

@@ -11,6 +11,7 @@ import {
   type Product,
 } from '../data/products';
 import { ProductCard } from '../components/ProductCard';
+import { ProductGridSkeleton } from '../components/ProductSkeleton';
 import { ChevronDown, CloseIcon, FilterIcon } from '../components/Icons';
 
 
@@ -58,10 +59,13 @@ function CollectionView({ mode, handle, query }: { mode: Mode; handle: string; q
     ? { title: query ? `Search: ${query}` : 'Search', blurb: '' }
     : COLLECTIONS[handle as CollectionHandle] ?? COLLECTIONS.all;
 
-  const { products: catalog, loading } = useCatalog();
+  const { products: catalog, loading, newArrivals, bestSellers } = useCatalog();
   const base: Product[] = useMemo(
-    () => (mode === 'search' ? searchProducts(catalog, query) : getCollectionProducts(catalog, handle)),
-    [catalog, mode, query, handle]
+    () =>
+      mode === 'search'
+        ? searchProducts(catalog, query)
+        : getCollectionProducts(catalog, handle, { newArrivals, bestSellers }),
+    [catalog, mode, query, handle, newArrivals, bestSellers]
   );
 
   const facets = useMemo(() => {
@@ -211,7 +215,7 @@ function CollectionView({ mode, handle, query }: { mode: Mode; handle: string; q
           <p className="lg:hidden label text-neutral-500 mb-4">{products.length} {products.length === 1 ? 'product' : 'products'}</p>
 
           {loading && products.length === 0 ? (
-            <div className="py-24 text-center label text-neutral-400">Loading...</div>
+            <ProductGridSkeleton />
           ) : products.length === 0 ? (
             <div className="py-24 text-center">
               <p className="font-display text-4xl font-bold">No matches</p>

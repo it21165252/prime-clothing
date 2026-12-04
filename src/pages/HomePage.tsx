@@ -5,6 +5,7 @@ import { motion, useReducedMotion, useScroll, useTransform, type Variants } from
 import { LIFESTYLE, type Product } from '../data/products';
 import { useCatalog } from '../contexts/CatalogContext';
 import { ProductCard } from '../components/ProductCard';
+import { ProductGridSkeleton, ProductRailSkeleton } from '../components/ProductSkeleton';
 import { Reveal } from '../components/Reveal';
 import { Newsletter } from '../components/Footer';
 import { ArrowRight, ChevronLeft, ChevronRight, ReturnIcon, ShieldIcon, TruckIcon } from '../components/Icons';
@@ -103,9 +104,7 @@ export default function HomePage() {
   const heroRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: heroRef, offset: ['start start', 'end start'] });
   const heroY = useTransform(scrollYProgress, [0, 1], ['0%', '18%']);
-  const { products } = useCatalog();
-  const newArrivals = [...products].filter((p) => p.isNew).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const bestSellers = products.filter((p) => p.isBestSeller).slice(0, 8);
+  const { newArrivals, bestSellers, loading } = useCatalog();
 
   return (
     <>
@@ -224,12 +223,14 @@ export default function HomePage() {
       </section>
 
       {/* New arrivals */}
+      {(loading || newArrivals.length > 0) && (
       <section className="mx-auto max-w-[1600px] px-4 md:px-8 pt-16 md:pt-24">
         <Reveal>
           <SectionHeader eyebrow="Just landed" title="New Arrivals" to="/collections/new-in" />
         </Reveal>
-        <ProductRail products={newArrivals} />
+        {loading && newArrivals.length === 0 ? <ProductRailSkeleton /> : <ProductRail products={newArrivals} />}
       </section>
+      )}
 
       {/* Split lifestyle banner */}
       <section className="mt-16 md:mt-24 grid lg:grid-cols-2 bg-ink text-white">
@@ -268,16 +269,22 @@ export default function HomePage() {
       </section>
 
       {/* Best sellers */}
+      {(loading || bestSellers.length > 0) && (
       <section className="mx-auto max-w-[1600px] px-4 md:px-8 pt-16 md:pt-24">
         <Reveal>
           <SectionHeader eyebrow="Rider favourites" title="Best Sellers" to="/collections/best-sellers" />
         </Reveal>
+        {loading && bestSellers.length === 0 ? (
+          <ProductGridSkeleton className="grid grid-cols-2 lg:grid-cols-4 gap-x-3 gap-y-10 md:gap-x-5" />
+        ) : (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-3 gap-y-10 md:gap-x-5">
           {bestSellers.map((p) => (
             <ProductCard key={p.id} product={p} />
           ))}
         </div>
+        )}
       </section>
+      )}
 
       {/* Community banner */}
       <section className="mx-auto max-w-[1600px] px-4 md:px-8 pt-16 md:pt-24">

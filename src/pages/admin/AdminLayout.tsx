@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { to: '/admin/orders', end: false, label: 'Order Management', icon: 'orders' as const },
   { to: '/admin/users', end: false, label: 'User Management', icon: 'users' as const },
   { to: '/admin/products', end: false, label: 'Product Management', icon: 'products' as const },
+  { to: '/admin/homepage', end: false, label: 'Homepage', icon: 'homepage' as const },
 ];
 
 export default function AdminLayout() {

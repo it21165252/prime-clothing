@@ -165,6 +165,22 @@ class LocalCatalogService implements CatalogService {
   async listCategories() {
     return Object.entries(CATEGORY_LABELS).map(([slug, name]) => ({ id: slug, slug, name }));
   }
+
+  async listHomepageSections() {
+    const products = await this.listProducts();
+    return [
+      {
+        key: 'new-arrivals' as const,
+        productIds: [...products].filter((p) => p.isNew).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((p) => p.id),
+        sourceKind: 'curated' as const,
+      },
+      {
+        key: 'best-sellers' as const,
+        productIds: products.filter((p) => p.isBestSeller).slice(0, 8).map((p) => p.id),
+        sourceKind: 'curated' as const,
+      },
+    ];
+  }
 }
 
 export const localCatalogService = new LocalCatalogService();

@@ -4,8 +4,10 @@
  */
 import { getSupabase } from '../lib/supabase';
 import { ORDER_SELECT, PRODUCT_SELECT, orderFromRow, type OrderRow, type ProductRow } from './supabase';
-import type { CategoryInfo, Order, OrderStatus } from './types';
+import type { CategoryInfo, HomepageSectionKey, Order, OrderStatus } from './types';
 import type { ProductColour } from '../data/products';
+
+export type { HomepageSectionKey };
 
 export type AdminProduct = ProductRow & { category_id: string | null };
 export type AdminOrder = Order & { email: string };
@@ -145,5 +147,30 @@ export const adminApi = {
   async updateProfile(userId: string, patch: { full_name: string; phone: string | null }): Promise<void> {
     const { error } = await getSupabase().from('pc_profiles').update(patch).eq('user_id', userId);
     fail(error);
+  },
+
+  async listHomepageItems(key: HomepageSectionKey): Promise<string[]> {
+    const { data, error } = await getSupabase()
+      .from('pc_homepage_section_items')
+      .select('product_id, sort_order')
+      .eq('section_key', key)
+      .order('sort_order');
+    fail(error);
+    return (data ?? []).map((row) => row.product_id as string);
+  },
+
+  async setHomepageItems(key: HomepageSectionKey, productIds: string[]): Promise<void> {
+    const sb = getSupabase();
+    const { error: delError } = await sb.from('pc_homepage_section_items').delete().eq('section_key', key);
+    fail(delError);
+    if (productIds.length === 0) {
+      await sb.from('pc_homepage_sections').update({ updated_at: new Date().toISOString() }).eq('key', key);
+      return;
+    }
+    const { error } = await sb.from('pc_homepage_section_items').insert(
+      productIds.map((product_id, sort_order) => ({ section_key: key, product_id, sort_order })),
+    );
+    fail(error);
+    await sb.from('pc_homepage_sections').update({ updated_at: new Date().toISOString() }).eq('key', key);
   },
 };

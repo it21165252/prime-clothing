@@ -11,12 +11,13 @@ import { SizeGuideModal } from '../components/SizeGuide';
 import { ProductCard } from '../components/ProductCard';
 import { ChevronLeft, ChevronRight, RulerIcon, ReturnIcon, TruckIcon } from '../components/Icons';
 import NotFoundPage from './NotFoundPage';
+import { ProductPageSkeleton } from '../components/ProductSkeleton';
 
 export default function ProductPage() {
   const { slug = '' } = useParams();
   const { products, loading } = useCatalog();
   const product = getProduct(products, slug);
-  if (!product && loading) return <div className="py-40 text-center label text-neutral-400">Loading...</div>;
+  if (!product && loading) return <ProductPageSkeleton />;
   if (!product) return <NotFoundPage />;
   // Keyed so all selection state resets when moving between products.
   return <ProductView key={product.id} product={product} />;
