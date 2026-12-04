@@ -4,12 +4,13 @@ import { toast } from 'sonner';
 import { useAuth } from '../contexts/AuthContext';
 import { PasswordInput } from '../components/PasswordInput';
 import { isDemoBackend } from '../services';
+import { postSignInPath } from '../lib/postSignInPath';
 
 export default function AuthPage() {
-  const { customer, signIn, signUp } = useAuth();
+  const { customer, isAdmin, adminChecked, signIn, signUp } = useAuth();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const redirect = params.get('redirect') || '/account';
+  const requested = params.get('redirect');
   const [mode, setMode] = useState<'signin' | 'signup'>(params.get('mode') === 'signup' ? 'signup' : 'signin');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -19,8 +20,9 @@ export default function AuthPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    if (customer) navigate(redirect, { replace: true });
-  }, [customer, navigate, redirect]);
+    if (!customer || !adminChecked) return;
+    navigate(postSignInPath(requested, isAdmin), { replace: true });
+  }, [customer, adminChecked, isAdmin, navigate, requested]);
 
   const submit = async (e: { preventDefault: () => void }) => {
     e.preventDefault();
@@ -42,6 +44,10 @@ export default function AuthPage() {
     }
     toast.success(mode === 'signin' ? 'Welcome back' : 'Welcome to Prime Clothing');
   };
+
+  if (customer && !adminChecked) {
+    return <div className="py-40 text-center label text-neutral-400">Signing you in...</div>;
+  }
 
   return (
     <div className="mx-auto max-w-md px-4 py-14 md:py-20">

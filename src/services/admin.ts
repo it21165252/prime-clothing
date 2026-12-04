@@ -10,6 +10,15 @@ import type { ProductColour } from '../data/products';
 export type AdminProduct = ProductRow & { category_id: string | null };
 export type AdminOrder = Order & { email: string };
 
+export type AdminProfile = {
+  user_id: string;
+  email: string | null;
+  full_name: string;
+  phone: string | null;
+  created_at: string;
+  is_admin: boolean;
+};
+
 export type ProductInput = {
   slug: string;
   name: string;
@@ -119,6 +128,22 @@ export const adminApi = {
 
   async updateOrderStatus(id: string, status: OrderStatus): Promise<void> {
     const { error } = await getSupabase().from('pc_orders').update({ status }).eq('id', id);
+    fail(error);
+  },
+
+  async listProfiles(): Promise<AdminProfile[]> {
+    const { data, error } = await getSupabase().rpc('pc_list_profiles');
+    fail(error);
+    return (data ?? []) as AdminProfile[];
+  },
+
+  async setAdmin(userId: string, isAdmin: boolean): Promise<void> {
+    const { error } = await getSupabase().rpc('pc_set_admin', { p_user_id: userId, p_is_admin: isAdmin });
+    fail(error);
+  },
+
+  async updateProfile(userId: string, patch: { full_name: string; phone: string | null }): Promise<void> {
+    const { error } = await getSupabase().from('pc_profiles').update(patch).eq('user_id', userId);
     fail(error);
   },
 };

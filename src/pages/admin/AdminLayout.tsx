@@ -1,24 +1,21 @@
-import { useEffect, useState } from 'react';
-import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Suspense, useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { authService, isDemoBackend } from '../../services';
+import { isDemoBackend } from '../../services';
+import { Logo } from '../../components/Logo';
+import { AdminNavIcon } from '../../components/admin/AdminNavIcon';
 
-/** /admin shell: only Prime Clothing admins (pc_admins) get past this gate. */
+const NAV_ITEMS = [
+  { to: '/admin', end: true, label: 'Dashboard', icon: 'dashboard' as const },
+  { to: '/admin/orders', end: false, label: 'Order Management', icon: 'orders' as const },
+  { to: '/admin/users', end: false, label: 'User Management', icon: 'users' as const },
+  { to: '/admin/products', end: false, label: 'Product Management', icon: 'products' as const },
+];
+
 export default function AdminLayout() {
-  const { customer, loading } = useAuth();
-  const location = useLocation();
-  const [allowed, setAllowed] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    if (!customer) return;
-    let active = true;
-    authService.isAdmin().then((v) => {
-      if (active) setAllowed(v);
-    });
-    return () => {
-      active = false;
-    };
-  }, [customer]);
+  const [open, setOpen] = useState(false);
+  const { customer, signOut } = useAuth();
+  const navigate = useNavigate();
 
   useEffect(() => {
     document.title = 'Admin | Prime Clothing';
@@ -27,53 +24,83 @@ export default function AdminLayout() {
     };
   }, []);
 
-  if (isDemoBackend) {
-    return (
-      <Gate title="Admin needs Supabase">
-        Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to manage products and orders.
-      </Gate>
-    );
-  }
-  if (loading) return <div className="py-40 text-center label text-neutral-400">Loading...</div>;
-  if (!customer) return <Navigate to={`/account/login?redirect=${encodeURIComponent(location.pathname)}`} replace />;
-  if (allowed === null) return <div className="py-40 text-center label text-neutral-400">Checking access...</div>;
-  if (!allowed) {
-    return (
-      <Gate title="No admin access">
-        You are signed in as {customer.email}, which is not a Prime Clothing admin. Ask an existing admin to add your account.
-      </Gate>
-    );
-  }
-
-  const tab = ({ isActive }: { isActive: boolean }) =>
-    `label pb-4 -mb-px border-b-2 ${isActive ? 'border-ink text-ink' : 'border-transparent text-neutral-400 hover:text-ink'}`;
-
   return (
-    <div className="mx-auto max-w-[1400px] px-4 md:px-8 py-10 md:py-12">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="label text-prime">Prime Clothing admin</p>
-          <h1 className="font-display text-5xl md:text-6xl font-extrabold mt-1">Store manager</h1>
+    <div className="h-screen overflow-hidden bg-[#0c0c0c] text-white flex">
+      {open && <button type="button" aria-label="Close menu" className="fixed inset-0 z-40 bg-black/60 md:hidden" onClick={() => setOpen(false)} />}
+      <aside
+        className={`fixed z-50 h-full w-56 border-r border-white/10 bg-[#0c0c0c] md:relative md:translate-x-0 ${
+          open ? 'translate-x-0' : '-translate-x-full'
+        } transition-transform duration-200`}
+      >
+        <div className="border-b border-white/10 p-5">
+          <div className="flex items-center gap-3">
+            <Logo variant="light" className="h-7" />
+          </div>
+          <p className="mt-3 text-xs uppercase tracking-wider text-white/45">Prime Clothing Admin</p>
         </div>
-        <Link to="/" className="label underline underline-offset-4">View store</Link>
-      </div>
-      <nav className="flex gap-8 border-b border-neutral-200 mt-8" aria-label="Admin sections">
-        <NavLink to="/admin/products" className={tab}>Products</NavLink>
-        <NavLink to="/admin/orders" className={tab}>Orders</NavLink>
-      </nav>
-      <div className="mt-8">
-        <Outlet />
-      </div>
-    </div>
-  );
-}
+        <nav className="p-3 space-y-1">
+          {NAV_ITEMS.map((item, idx) => (
+            <div key={item.to}>
+              {idx === 0 && <p className="px-3 pb-2 text-[10px] uppercase tracking-wider text-white/35">Overview</p>}
+              {idx === 1 && <p className="px-3 pb-2 pt-4 text-[10px] uppercase tracking-wider text-white/35">Management</p>}
+              <NavLink
+                to={item.to}
+                end={item.end}
+                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${
+                    isActive ? 'bg-red-500/20 text-red-500' : 'text-white/60 hover:bg-white/5 hover:text-white'
+                  }`
+                }
+              >
+                <AdminNavIcon id={item.icon} className="h-4 w-4 shrink-0" />
+                {item.label}
+              </NavLink>
+            </div>
+          ))}
+        </nav>
+        <div className="absolute bottom-0 left-0 right-0 space-y-2 border-t border-white/10 p-4">
+          {customer && !isDemoBackend && <p className="truncate text-xs text-white/40">{customer.email}</p>}
+          <Link to="/" className="block text-sm text-white/55 hover:text-red-400">
+            Back to site
+          </Link>
+          {!isDemoBackend && (
+            <button
+              type="button"
+              className="text-sm text-white/55 hover:text-red-400"
+              onClick={() => {
+                void signOut().then(() => navigate('/account/login'));
+              }}
+            >
+              Sign out
+            </button>
+          )}
+        </div>
+      </aside>
 
-function Gate({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="mx-auto max-w-lg px-4 py-24 text-center">
-      <h1 className="font-display text-5xl font-extrabold">{title}</h1>
-      <p className="text-sm text-neutral-500 mt-4 leading-relaxed">{children}</p>
-      <Link to="/" className="btn btn-primary mt-8">Back to store</Link>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <header className="flex items-center justify-between border-b border-white/10 px-4 py-3 md:hidden">
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className="rounded-lg p-2 text-white/80 hover:bg-white/10 hover:text-white"
+            aria-label="Toggle menu"
+          >
+            <span className="block h-0.5 w-5 bg-current" />
+            <span className="mt-1.5 block h-0.5 w-5 bg-current" />
+            <span className="mt-1.5 block h-0.5 w-5 bg-current" />
+          </button>
+          <p className="label !text-[0.62rem] text-white/60">Prime Clothing Admin</p>
+          <div className="w-9" />
+        </header>
+        <main className="min-h-0 flex-1 overflow-auto">
+          <div className="mx-auto max-w-[1500px] p-4 md:p-8">
+            <Suspense fallback={<p className="py-20 text-center text-sm text-white/45">Loading...</p>}>
+              <Outlet />
+            </Suspense>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
