@@ -15,8 +15,7 @@ const DISTRICTS = [
 
 const PAYMENT_OPTIONS: { key: PaymentMethod; title: string; text: string }[] = [
   { key: 'cod', title: 'Cash on delivery', text: 'Pay in cash when your order arrives.' },
-  { key: 'bank_transfer', title: 'Bank transfer', text: 'We will email our bank details. Your order ships once payment clears.' },
-  { key: 'card', title: 'Card payment', text: 'Visa / Mastercard via secure payment gateway (coming soon, demo only).' },
+  { key: 'bank_transfer', title: 'Bank transfer', text: 'We will share our bank details. Send the payment receipt to us on WhatsApp and your order ships once it clears.' },
 ];
 
 export default function CheckoutPage() {

@@ -163,7 +163,7 @@ export default function ProductEditorPage() {
           </div>
         ) : (
           <div className="h-fit rounded-xl border border-dashed border-white/20 p-6 text-sm text-white/45">
-            Save the product first, then add sizes, stock and images here.
+            Save the product first, then add sizes and images here.
           </div>
         )}
       </div>
@@ -374,7 +374,7 @@ function DetailsForm({
 function VariantsEditor({ product, onSaved }: { product: AdminProduct; onSaved: () => Promise<void> }) {
   const initial = [...(product.variants ?? [])]
     .sort((a, b) => a.sort_order - b.sort_order)
-    .map((v) => ({ size: v.size, stock: v.stock, sku: v.sku }));
+    .map((v) => ({ size: v.size, is_available: v.is_available }));
   const [rows, setRows] = useState<VariantInput[]>(initial);
   const [busy, setBusy] = useState(false);
   const [newSize, setNewSize] = useState('');
@@ -382,14 +382,14 @@ function VariantsEditor({ product, onSaved }: { product: AdminProduct; onSaved: 
   const addSize = (size: string) => {
     const s = size.trim();
     if (!s || rows.some((r) => r.size.toLowerCase() === s.toLowerCase())) return;
-    setRows((r) => [...r, { size: s, stock: 10, sku: null }]);
+    setRows((r) => [...r, { size: s, is_available: true }]);
   };
 
   const save = async () => {
     setBusy(true);
     try {
       await adminApi.saveVariants(product.id, rows.filter((r) => r.size.trim()));
-      toast.success('Sizes and stock saved');
+      toast.success('Sizes saved');
       await onSaved();
     } catch (e) {
       toast.error(getErrorMessage(e));
@@ -400,7 +400,7 @@ function VariantsEditor({ product, onSaved }: { product: AdminProduct; onSaved: 
 
   return (
     <section>
-      <h2 className="font-display text-2xl font-bold">Sizes and stock</h2>
+      <h2 className="font-display text-2xl font-bold">Sizes</h2>
       <div className="mt-3 flex flex-wrap gap-2">
         {STANDARD_SIZES.map((s) => (
           <button
@@ -421,30 +421,25 @@ function VariantsEditor({ product, onSaved }: { product: AdminProduct; onSaved: 
         <p className="mt-4 text-sm text-white/45">No sizes yet. The product stays out of the store until it has at least one size.</p>
       ) : (
         <div className="mt-4 overflow-hidden rounded-xl border border-white/10">
-          <div className="grid grid-cols-[1fr_1fr_1.4fr_auto] gap-2 bg-white/5 px-3 py-2 text-xs uppercase tracking-wider text-white/45">
+          <div className="grid grid-cols-[1fr_1fr_auto] gap-2 bg-white/5 px-3 py-2 text-xs uppercase tracking-wider text-white/45">
             <span>Size</span>
-            <span>Stock</span>
-            <span>SKU</span>
+            <span>Available</span>
             <span />
           </div>
           {rows.map((r, i) => (
-            <div key={i} className="grid grid-cols-[1fr_1fr_1.4fr_auto] items-center gap-2 border-t border-white/10 px-3 py-2">
+            <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2 border-t border-white/10 px-3 py-2">
               <input className={inputClass} value={r.size} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, size: e.target.value } : x)))} aria-label="Size" />
-              <input
-                className={inputClass}
-                type="number"
-                min={0}
-                value={r.stock}
-                onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, stock: Number(e.target.value) } : x)))}
-                aria-label={`Stock for ${r.size}`}
-              />
-              <input
-                className={inputClass}
-                value={r.sku ?? ''}
-                placeholder="Optional"
-                onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, sku: e.target.value } : x)))}
-                aria-label={`SKU for ${r.size}`}
-              />
+              <label className="inline-flex cursor-pointer items-center gap-3">
+                <input
+                  type="checkbox"
+                  className="peer sr-only"
+                  checked={r.is_available}
+                  onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, is_available: e.target.checked } : x)))}
+                  aria-label={`${r.size} available`}
+                />
+                <span className="relative h-6 w-11 rounded-full bg-white/15 transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-emerald-500 peer-checked:after:translate-x-5" />
+                <span className={`text-xs font-semibold ${r.is_available ? 'text-emerald-300' : 'text-white/45'}`}>{r.is_available ? 'Available' : 'Not available'}</span>
+              </label>
               <button type="button" className="label px-2 text-white/45 hover:text-red-400" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
                 Remove
               </button>

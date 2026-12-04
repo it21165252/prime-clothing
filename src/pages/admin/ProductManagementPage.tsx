@@ -62,7 +62,7 @@ export default function ProductManagementPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-5xl font-extrabold">Product Management</h1>
-          <p className="mt-2 text-sm text-white/55">Manage product details, size stock and images.</p>
+          <p className="mt-2 text-sm text-white/55">Manage product details, sizes and images.</p>
         </div>
         <Link to="/admin/products/new" className="btn btn-red !h-11">
           Add product
@@ -91,7 +91,7 @@ export default function ProductManagementPage() {
               <th className="px-4 py-3">Product</th>
               <th className="px-4 py-3">Category</th>
               <th className="px-4 py-3">Price</th>
-              <th className="px-4 py-3">Size stock</th>
+              <th className="px-4 py-3">Sizes</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Action</th>
             </tr>
@@ -119,8 +119,8 @@ export default function ProductManagementPage() {
                   <td className="px-4 py-3 text-white/85">{formatLKR(Number(product.price))}</td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-2">
-                      {(variants.length ? variants : STANDARD_SIZES.map((size) => ({ size, stock: 0 }))).map((v) => {
-                        const inStock = v.stock > 0;
+                      {(variants.length ? variants : STANDARD_SIZES.map((size) => ({ size, is_available: false }))).map((v) => {
+                        const inStock = variants.length > 0 && v.is_available;
                         return (
                           <span
                             key={`${product.id}-${v.size}`}
@@ -128,7 +128,7 @@ export default function ProductManagementPage() {
                               inStock ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300' : 'border-red-500/50 bg-red-500/20 text-red-300'
                             }`}
                           >
-                            {v.size}: {variants.length ? v.stock : '-'}
+                            {v.size}
                           </span>
                         );
                       })}

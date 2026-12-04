@@ -42,12 +42,12 @@ export type ProductRow = {
   created_at: string;
   category: { slug: string; name: string } | null;
   images: { id: string; url: string; r2_key: string | null; alt: string; sort_order: number }[] | null;
-  variants: { id: string; size: string; stock: number; sku: string | null; sort_order: number }[] | null;
+  variants: { id: string; size: string; is_available: boolean; sort_order: number }[] | null;
 };
 
 export const PRODUCT_SELECT =
   'id, slug, name, subtitle, product_group, price, compare_at_price, colours, description, details, fit_care, is_new, is_best_seller, is_active, sort_order, created_at, ' +
-  'category:pc_categories(slug, name), images:pc_product_images(id, url, r2_key, alt, sort_order), variants:pc_product_variants(id, size, stock, sku, sort_order)';
+  'category:pc_categories(slug, name), images:pc_product_images(id, url, r2_key, alt, sort_order), variants:pc_product_variants(id, size, is_available, sort_order)';
 
 const bySort = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
 
@@ -71,7 +71,7 @@ export function rowToProduct(row: ProductRow): Product {
     fitCare: row.fit_care ?? [],
     isNew: row.is_new,
     isBestSeller: row.is_best_seller,
-    stock: Object.fromEntries(variants.map((v) => [v.size, v.stock])),
+    unavailableSizes: variants.filter((v) => !v.is_available).map((v) => v.size),
     createdAt: row.created_at.slice(0, 10),
   };
 }
