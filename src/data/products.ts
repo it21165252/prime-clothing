@@ -1,5 +1,8 @@
 /**
  * DEMO DATA: placeholder catalogue for the Prime Clothing storefront.
+ * With Supabase configured, the live catalogue comes from the pc_products tables
+ * (seeded from this file by supabase/migrations/20261205000300_pc_seed_products.sql)
+ * and this list is only the offline/demo fallback.
  * Product names, prices, stock and copy are illustrative only. Product images are
  * 3:4 crops of the client-supplied Prime Clothing shoots (public/products/<slug>/,
  * cut from public/categories, public/hero and public/lifestyle) used as stand-ins
@@ -29,7 +32,8 @@ export type Product = {
   slug: string;
   name: string;
   subtitle: string;
-  category: CategorySlug;
+  /** Category slug (pc_categories.slug). Known demo slugs are listed in CategorySlug. */
+  category: CategorySlug | (string & {});
   /** Riding gear = protective/technical pieces; accessories = caps, gloves, bags. */
   group: 'apparel' | 'riding-gear' | 'accessories';
   price: number;
@@ -76,7 +80,7 @@ export const COLLECTIONS: Record<CollectionHandle, { title: string; blurb: strin
   'best-sellers': { title: 'Best Sellers', blurb: 'The pieces our riders keep coming back for.' },
 };
 
-export const CATEGORY_LABELS: Record<CategorySlug, string> = {
+export const CATEGORY_LABELS: Record<string, string> = {
   tees: 'T-Shirts',
   hoodies: 'Hoodies & Sweats',
   jackets: 'Jackets',
@@ -304,33 +308,45 @@ export const LIFESTYLE = {
   },
 };
 
-export function getProduct(slug: string): Product | undefined {
-  return PRODUCTS.find((p) => p.slug === slug);
+/** Category names loaded from the backend override the built-in labels. */
+const categoryNames = new Map<string, string>();
+
+export function setCategoryNames(entries: { slug: string; name: string }[]) {
+  categoryNames.clear();
+  entries.forEach((c) => categoryNames.set(c.slug, c.name));
 }
 
-export function getCollectionProducts(handle: string): Product[] {
-  switch (handle as CollectionHandle) {
+export function categoryLabel(slug: string): string {
+  return categoryNames.get(slug) ?? CATEGORY_LABELS[slug] ?? slug;
+}
+
+export function getProduct(list: Product[], slug: string): Product | undefined {
+  return list.find((p) => p.slug === slug);
+}
+
+export function getCollectionProducts(list: Product[], handle: string): Product[] {
+  switch (handle) {
     case 'new-in':
-      return PRODUCTS.filter((p) => p.isNew).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return list.filter((p) => p.isNew).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     case 'tees':
     case 'hoodies':
     case 'jackets':
     case 'pants':
-      return PRODUCTS.filter((p) => p.category === handle);
+      return list.filter((p) => p.category === handle);
     case 'riding-gear':
-      return PRODUCTS.filter((p) => p.group === 'riding-gear');
+      return list.filter((p) => p.group === 'riding-gear');
     case 'accessories':
-      return PRODUCTS.filter((p) => p.group === 'accessories');
+      return list.filter((p) => p.group === 'accessories');
     case 'best-sellers':
-      return PRODUCTS.filter((p) => p.isBestSeller);
+      return list.filter((p) => p.isBestSeller);
     default:
-      return PRODUCTS;
+      return list;
   }
 }
 
-export function getRelatedProducts(product: Product, limit = 4): Product[] {
-  const same = PRODUCTS.filter((p) => p.id !== product.id && (p.category === product.category || p.group === product.group));
-  const rest = PRODUCTS.filter((p) => p.id !== product.id && !same.includes(p));
+export function getRelatedProducts(list: Product[], product: Product, limit = 4): Product[] {
+  const same = list.filter((p) => p.id !== product.id && (p.category === product.category || p.group === product.group));
+  const rest = list.filter((p) => p.id !== product.id && !same.includes(p));
   return [...same, ...rest].slice(0, limit);
 }
 
@@ -338,11 +354,11 @@ export function stockFor(product: Product, size: string): number {
   return product.stock?.[size] ?? 10;
 }
 
-export function searchProducts(query: string): Product[] {
+export function searchProducts(list: Product[], query: string): Product[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
-  return PRODUCTS.filter((p) =>
-    [p.name, p.subtitle, CATEGORY_LABELS[p.category], p.group, ...p.colours.map((c) => c.name)]
+  return list.filter((p) =>
+    [p.name, p.subtitle, categoryLabel(p.category), p.group, ...p.colours.map((c) => c.name)]
       .join(' ')
       .toLowerCase()
       .includes(q)

@@ -25,11 +25,38 @@ npm run dev -- --port 5174
 | `/account` | Profile with order history and details |
 | `/pages/:slug` | Info pages (`delivery`, `returns`, `size-guide`, `contact`, `about`, `terms`, `privacy`) |
 
-## Data and backend (demo)
+## Data and backend (Supabase)
 
-- `src/data/products.ts` is a **demo catalogue** (20 products) using Unsplash stock photos. Replace with real products and photography.
-- Auth, orders and newsletter signups run against a **localStorage mock** (`src/services/mock.ts`) behind the interfaces in `src/services/types.ts`.
-  `src/services/index.ts` is the single switch point. To go live, create a dedicated Prime Clothing Supabase project (do not reuse Prime Racing's), implement the same interfaces, and fill in `.env.local` from `.env.example`.
+The store runs on the **dedicated Supabase project `wlhqutqfpblnbacowfdf`** (ap-southeast-1).
+Every Prime Clothing object is still prefixed `pc_`. The public project URL and anon key are built into the app, so Vercel env vars are not required; `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` can still override them.
+
+| Object | Purpose |
+| --- | --- |
+| `pc_categories` | Product types (tees, hoodies, jackets, ...) |
+| `pc_products` | Catalogue (price, colours, copy, flags, `is_active`) |
+| `pc_product_images` | Ordered images per product (R2 URLs for uploads) |
+| `pc_product_variants` | Sizes with stock and optional SKU |
+| `pc_profiles` | Customer name and phone (created lazily by `pc_ensure_profile()`, no auth triggers) |
+| `pc_orders`, `pc_order_items` | Orders, created only through `pc_place_order()` (server-side prices, totals and stock) |
+| `pc_admins` | Prime Clothing admins; `pc_is_admin()` is used by RLS and the upload function |
+| `pc_newsletter_subscribers` | Coming Soon and footer signups |
+| `pc_get_order()` | Order confirmation lookup (owner, admin, or guest order by its random id) |
+| Edge Function `pc-r2-upload` | Presigned uploads to the Cloudflare R2 bucket `primeclothing` (https://primeclothing.adastra.lk), admins only |
+
+- SQL lives in `supabase/migrations/` and is applied directly to the project (named `pc_*` migrations). Do not run `supabase db push`
+  against this shared project.
+- `src/services/index.ts` is the switch point. The built-in public URL and anon key select `src/services/supabase.ts`.
+  Clear both env vars and the defaults only if you need the localStorage demo (`src/services/mock.ts`).
+- `src/data/products.ts` is the demo catalogue and the source of the seed (`20261205000300_pc_seed_products.sql`).
+- `/admin` (Prime Clothing admins only): product CRUD, sizes and stock, image upload and reorder via R2, orders and status.
+  Cancelling an order puts its stock back.
+- To make someone an admin after they have signed up once, run in the SQL editor:
+  `insert into public.pc_admins (user_id) select id from auth.users where lower(email) = 'person@example.com';`
+  The first owner account should use `gihansudeeparandimal@gmail.com`.
+- R2 upload secrets for the Edge Function: `PC_R2_ACCESS_KEY_ID`, `PC_R2_SECRET_ACCESS_KEY` (an R2 API token with
+  Object Read and Write on `primeclothing`). Optional: `PC_R2_ACCOUNT_ID`, `PC_R2_BUCKET`, `PC_R2_PUBLIC_BASE`.
+  Set these in the Supabase dashboard under Edge Functions > Secrets, not in the frontend or in git.
+  Bucket CORS is in `supabase/r2-cors.json`.
 - The cart persists in localStorage with colour and size variants.
 
 ## Coming Soon page
@@ -39,4 +66,4 @@ Everything else (localhost, 127.0.0.1, LAN IPs, `*.vercel.app`) shows the full s
 
 - **Preview locally:** open http://localhost:5174/coming-soon or add `?coming-soon=1` to any URL (works on Vercel previews too).
 - **Force on or off:** set `VITE_COMING_SOON=true` (show it everywhere) or `VITE_COMING_SOON=false` (never show it, e.g. on launch day). Leave it empty to use the domain rule.
-- Notify-me signups are stored in the browser only (demo newsletter service) until a backend exists.
+- Notify-me signups are saved to `pc_newsletter_subscribers` (or the browser only in demo mode).

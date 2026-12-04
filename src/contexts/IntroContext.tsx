@@ -20,6 +20,8 @@ type IntroContextValue = {
 const IntroContext = createContext<IntroContextValue | null>(null);
 
 function alreadyPlayed() {
+  // The admin area never plays the brand intro.
+  if (window.location.pathname.startsWith('/admin')) return true;
   try {
     return sessionStorage.getItem(SESSION_KEY) === '1';
   } catch {

@@ -1,17 +1,19 @@
 /**
  * Single place that decides which backend the storefront uses.
- * Today everything runs on the localStorage demo backend. When the dedicated
- * Prime Clothing Supabase project is ready, add Supabase implementations of
- * AuthService / OrderService / NewsletterService (see ./types) and return them
- * here when VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set.
+ * The built-in public URL and anon key (or VITE_SUPABASE_* overrides) run the
+ * store on the dedicated project (pc_ tables). The localStorage demo in ./mock
+ * is only used if those defaults are removed and the env vars are empty.
  */
-import { localAuthService, localNewsletterService, localOrderService } from './mock';
-import type { AuthService, NewsletterService, OrderService } from './types';
+import { isSupabaseConfigured } from '../lib/supabase';
+import { localAuthService, localCatalogService, localNewsletterService, localOrderService } from './mock';
+import { supabaseAuthService, supabaseCatalogService, supabaseNewsletterService, supabaseOrderService } from './supabase';
+import type { AuthService, CatalogService, NewsletterService, OrderService } from './types';
 
-export const isDemoBackend = true;
+export const isDemoBackend = !isSupabaseConfigured;
 
-export const authService: AuthService = localAuthService;
-export const orderService: OrderService = localOrderService;
-export const newsletterService: NewsletterService = localNewsletterService;
+export const authService: AuthService = isSupabaseConfigured ? supabaseAuthService : localAuthService;
+export const orderService: OrderService = isSupabaseConfigured ? supabaseOrderService : localOrderService;
+export const newsletterService: NewsletterService = isSupabaseConfigured ? supabaseNewsletterService : localNewsletterService;
+export const catalogService: CatalogService = isSupabaseConfigured ? supabaseCatalogService : localCatalogService;
 
 export type * from './types';

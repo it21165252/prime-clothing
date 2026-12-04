@@ -14,7 +14,7 @@ const STATUS_STYLE: Record<Order['status'], string> = {
 };
 
 export default function ProfilePage() {
-  const { customer, loading, signOut, updateProfile } = useAuth();
+  const { customer, loading, isAdmin, signOut, updateProfile } = useAuth();
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [tab, setTab] = useState<'orders' | 'details'>('orders');
 
@@ -33,7 +33,14 @@ export default function ProfilePage() {
           <p className="label text-neutral-500">My account</p>
           <h1 className="font-display text-5xl md:text-6xl font-extrabold mt-1">Hey, {customer.fullName.split(' ')[0]}</h1>
         </div>
-        <button onClick={() => signOut().then(() => toast.success('Signed out'))} className="label underline underline-offset-4">Sign out</button>
+        <div className="flex flex-wrap items-center gap-4">
+          {isAdmin && (
+            <Link to="/admin" className="btn btn-red !h-10">
+              Admin panel
+            </Link>
+          )}
+          <button onClick={() => signOut().then(() => toast.success('Signed out'))} className="label underline underline-offset-4">Sign out</button>
+        </div>
       </div>
 
       <div className="flex gap-8 border-b border-neutral-200 mt-10">

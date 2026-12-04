@@ -7,6 +7,7 @@ import { useIntro } from '../contexts/IntroContext';
 import { Logo } from './Logo';
 import { BagIcon, CloseIcon, MenuIcon, SearchIcon, UserIcon, ArrowRight } from './Icons';
 import { searchProducts } from '../data/products';
+import { useCatalog } from '../contexts/CatalogContext';
 import { formatLKR } from '../lib/format';
 
 const NAV_LINKS = [
@@ -21,7 +22,7 @@ const NAV_LINKS = [
 
 export function Header() {
   const { itemCount, openDrawer } = useCart();
-  const { customer } = useAuth();
+  const { customer, isAdmin } = useAuth();
   const { ready, headerLogoRef } = useIntro();
   const location = useLocation();
   // Overlays remember which route they were opened on, so navigating closes them.
@@ -84,6 +85,11 @@ export function Header() {
             <button className="hidden lg:flex p-2" aria-label="Search" onClick={() => setSearchOpen(true)}>
               <SearchIcon size={20} />
             </button>
+            {isAdmin && (
+              <Link to="/admin" className="hidden sm:inline-flex items-center h-9 px-2 label !text-[0.65rem] text-prime hover:text-ink">
+                Admin panel
+              </Link>
+            )}
             <Link to={customer ? '/account' : '/account/login'} className="p-2" aria-label="Account">
               <UserIcon size={20} />
             </Link>
@@ -99,13 +105,13 @@ export function Header() {
         </div>
       </header>
 
-      <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} signedIn={!!customer} />
+      <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} signedIn={!!customer} isAdmin={isAdmin} />
       <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
     </>
   );
 }
 
-function MobileMenu({ open, onClose, signedIn }: { open: boolean; onClose: () => void; signedIn: boolean }) {
+function MobileMenu({ open, onClose, signedIn, isAdmin }: { open: boolean; onClose: () => void; signedIn: boolean; isAdmin: boolean }) {
   return (
     <AnimatePresence>
       {open && (
@@ -134,6 +140,7 @@ function MobileMenu({ open, onClose, signedIn }: { open: boolean; onClose: () =>
               ))}
               <div className="mt-6 space-y-3">
                 <Link to={signedIn ? '/account' : '/account/login'} className="label block">{signedIn ? 'My Account' : 'Sign In / Join'}</Link>
+                {isAdmin && <Link to="/admin" className="label block text-prime">Admin panel</Link>}
                 <Link to="/pages/delivery" className="label block text-neutral-500">Delivery</Link>
                 <Link to="/pages/returns" className="label block text-neutral-500">Returns & Exchanges</Link>
                 <Link to="/pages/contact" className="label block text-neutral-500">Contact</Link>
@@ -179,7 +186,8 @@ function SearchOverlay({ open, onClose }: { open: boolean; onClose: () => void }
 function SearchPanel({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState('');
   const navigate = useNavigate();
-  const results = searchProducts(q).slice(0, 6);
+  const { products } = useCatalog();
+  const results = searchProducts(products, q).slice(0, 6);
 
   const submit = (e: { preventDefault: () => void }) => {
     e.preventDefault();
