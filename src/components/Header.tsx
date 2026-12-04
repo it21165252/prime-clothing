@@ -7,6 +7,7 @@ import { useIntro } from '../contexts/IntroContext';
 import { Logo } from './Logo';
 import { BagIcon, CloseIcon, MenuIcon, SearchIcon, UserIcon, ArrowRight } from './Icons';
 import { searchProducts } from '../data/products';
+import { useCatalog } from '../contexts/CatalogContext';
 import { formatLKR } from '../lib/format';
 
 const NAV_LINKS = [
@@ -179,7 +180,8 @@ function SearchOverlay({ open, onClose }: { open: boolean; onClose: () => void }
 function SearchPanel({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState('');
   const navigate = useNavigate();
-  const results = searchProducts(q).slice(0, 6);
+  const { products } = useCatalog();
+  const results = searchProducts(products, q).slice(0, 6);
 
   const submit = (e: { preventDefault: () => void }) => {
     e.preventDefault();

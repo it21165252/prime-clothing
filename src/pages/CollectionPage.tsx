@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
+import { useCatalog } from '../contexts/CatalogContext';
 import {
-  CATEGORY_LABELS,
+  categoryLabel,
   COLLECTIONS,
   getCollectionProducts,
   searchProducts,
-  type CategorySlug,
   type CollectionHandle,
   type Product,
 } from '../data/products';
@@ -58,10 +58,14 @@ function CollectionView({ mode, handle, query }: { mode: Mode; handle: string; q
     ? { title: query ? `Search: ${query}` : 'Search', blurb: '' }
     : COLLECTIONS[handle as CollectionHandle] ?? COLLECTIONS.all;
 
-  const base: Product[] = useMemo(() => (mode === 'search' ? searchProducts(query) : getCollectionProducts(handle)), [mode, query, handle]);
+  const { products: catalog, loading } = useCatalog();
+  const base: Product[] = useMemo(
+    () => (mode === 'search' ? searchProducts(catalog, query) : getCollectionProducts(catalog, handle)),
+    [catalog, mode, query, handle]
+  );
 
   const facets = useMemo(() => {
-    const categories = [...new Set(base.map((p) => p.category))] as CategorySlug[];
+    const categories = [...new Set(base.map((p) => p.category))];
     const sizes = [...new Set(base.flatMap((p) => p.sizes))].sort((a, b) => SIZE_ORDER.indexOf(a) - SIZE_ORDER.indexOf(b));
     const colourMap = new Map<string, string>();
     base.forEach((p) => p.colours.forEach((c) => colourMap.set(c.name, c.hex)));
@@ -93,7 +97,7 @@ function CollectionView({ mode, handle, query }: { mode: Mode; handle: string; q
   }, [panelOpen]);
 
   const chips = [
-    ...filters.categories.map((v) => ({ group: 'categories' as const, v, label: CATEGORY_LABELS[v as CategorySlug] })),
+    ...filters.categories.map((v) => ({ group: 'categories' as const, v, label: categoryLabel(v) })),
     ...filters.sizes.map((v) => ({ group: 'sizes' as const, v, label: `Size ${v}` })),
     ...filters.colours.map((v) => ({ group: 'colours' as const, v, label: v })),
     ...filters.prices.map((v) => ({ group: 'prices' as const, v, label: PRICE_BANDS.find((b) => b.key === v)?.label ?? v })),
@@ -104,7 +108,7 @@ function CollectionView({ mode, handle, query }: { mode: Mode; handle: string; q
       {facets.categories.length > 1 && (
         <FilterGroup title="Category">
           {facets.categories.map((c) => (
-            <CheckRow key={c} label={CATEGORY_LABELS[c]} checked={filters.categories.includes(c)} onChange={() => setFilters((f) => ({ ...f, categories: toggle(f.categories, c) }))} />
+            <CheckRow key={c} label={categoryLabel(c)} checked={filters.categories.includes(c)} onChange={() => setFilters((f) => ({ ...f, categories: toggle(f.categories, c) }))} />
           ))}
         </FilterGroup>
       )}
@@ -206,7 +210,9 @@ function CollectionView({ mode, handle, query }: { mode: Mode; handle: string; q
           )}
           <p className="lg:hidden label text-neutral-500 mb-4">{products.length} {products.length === 1 ? 'product' : 'products'}</p>
 
-          {products.length === 0 ? (
+          {loading && products.length === 0 ? (
+            <div className="py-24 text-center label text-neutral-400">Loading...</div>
+          ) : products.length === 0 ? (
             <div className="py-24 text-center">
               <p className="font-display text-4xl font-bold">No matches</p>
               <p className="text-neutral-500 mt-2 text-sm">

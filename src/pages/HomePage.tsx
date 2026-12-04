@@ -2,7 +2,8 @@ import { Fragment, useRef } from 'react';
 import { useIntro } from '../contexts/IntroContext';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion, useScroll, useTransform, type Variants } from 'framer-motion';
-import { LIFESTYLE, PRODUCTS } from '../data/products';
+import { LIFESTYLE, type Product } from '../data/products';
+import { useCatalog } from '../contexts/CatalogContext';
 import { ProductCard } from '../components/ProductCard';
 import { Reveal } from '../components/Reveal';
 import { Newsletter } from '../components/Footer';
@@ -71,7 +72,7 @@ function SectionHeader({ eyebrow, title, to }: { eyebrow: string; title: string;
   );
 }
 
-function ProductRail({ products }: { products: typeof PRODUCTS }) {
+function ProductRail({ products }: { products: Product[] }) {
   const ref = useRef<HTMLDivElement>(null);
   const scroll = (dir: 1 | -1) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.8, behavior: 'smooth' });
   return (
@@ -102,8 +103,9 @@ export default function HomePage() {
   const heroRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: heroRef, offset: ['start start', 'end start'] });
   const heroY = useTransform(scrollYProgress, [0, 1], ['0%', '18%']);
-  const newArrivals = [...PRODUCTS].filter((p) => p.isNew).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const bestSellers = PRODUCTS.filter((p) => p.isBestSeller).slice(0, 8);
+  const { products } = useCatalog();
+  const newArrivals = [...products].filter((p) => p.isNew).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const bestSellers = products.filter((p) => p.isBestSeller).slice(0, 8);
 
   return (
     <>

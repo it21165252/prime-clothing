@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { toast } from 'sonner';
-import { CATEGORY_LABELS, getProduct, getRelatedProducts, stockFor, type Product } from '../data/products';
+import { categoryLabel, getProduct, getRelatedProducts, stockFor, type Product } from '../data/products';
+import { useCatalog } from '../contexts/CatalogContext';
 import { useCart } from '../contexts/CartContext';
 import { formatLKR, FREE_DELIVERY_THRESHOLD } from '../lib/format';
 import { Accordion } from '../components/Accordion';
@@ -13,7 +14,9 @@ import NotFoundPage from './NotFoundPage';
 
 export default function ProductPage() {
   const { slug = '' } = useParams();
-  const product = getProduct(slug);
+  const { products, loading } = useCatalog();
+  const product = getProduct(products, slug);
+  if (!product && loading) return <div className="py-40 text-center label text-neutral-400">Loading...</div>;
   if (!product) return <NotFoundPage />;
   // Keyed so all selection state resets when moving between products.
   return <ProductView key={product.id} product={product} />;
@@ -35,7 +38,8 @@ function ProductView({ product }: { product: Product }) {
   }, [product]);
 
   const colour = product.colours[colourIdx];
-  const related = getRelatedProducts(product, 4);
+  const { products } = useCatalog();
+  const related = getRelatedProducts(products, product, 4);
   const guideTab = product.category === 'pants' ? 'bottoms' : product.category === 'gloves' ? 'gloves' : 'tops';
   const showGuide = product.sizes.length > 1;
 
@@ -109,7 +113,7 @@ function ProductView({ product }: { product: Product }) {
         {/* Info */}
         <div className="px-4 md:px-0">
           <div className="lg:sticky lg:top-[96px]">
-            <p className="label text-neutral-500">{CATEGORY_LABELS[product.category]}</p>
+            <p className="label text-neutral-500">{categoryLabel(product.category)}</p>
             <h1 className="font-display text-4xl md:text-5xl font-extrabold mt-2">{product.name}</h1>
             <p className="text-sm text-neutral-500 mt-1">{product.subtitle}</p>
             <div className="flex items-center gap-3 mt-4">

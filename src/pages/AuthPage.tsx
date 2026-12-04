@@ -16,6 +16,7 @@ export default function AuthPage() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (customer) navigate(redirect, { replace: true });
@@ -24,12 +25,19 @@ export default function AuthPage() {
   const submit = async (e: { preventDefault: () => void }) => {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     if (mode === 'signup' && !fullName.trim()) return setError('Please enter your name.');
     setBusy(true);
-    const { error: err } = mode === 'signin' ? await signIn(email, password) : await signUp(email, password, fullName);
+    const res: { error: string | null; notice?: string | null } =
+      mode === 'signin' ? await signIn(email, password) : await signUp(email, password, fullName);
     setBusy(false);
-    if (err) {
-      setError(err);
+    if (res.error) {
+      setError(res.error);
+      return;
+    }
+    if (res.notice) {
+      setNotice(res.notice);
+      setMode('signin');
       return;
     }
     toast.success(mode === 'signin' ? 'Welcome back' : 'Welcome to Prime Clothing');
@@ -41,7 +49,7 @@ export default function AuthPage() {
         {(['signin', 'signup'] as const).map((m) => (
           <button
             key={m}
-            onClick={() => { setMode(m); setError(null); }}
+            onClick={() => { setMode(m); setError(null); setNotice(null); }}
             className={`label pb-4 -mb-px border-b-2 ${mode === m ? 'border-ink' : 'border-transparent text-neutral-400'}`}
           >
             {m === 'signin' ? 'Sign in' : 'Join'}
@@ -69,6 +77,7 @@ export default function AuthPage() {
           <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} required minLength={6} />
         </label>
         {error && <p className="text-sm text-prime" role="alert">{error}</p>}
+        {notice && <p className="text-sm text-neutral-700 bg-mist px-4 py-3" role="status">{notice}</p>}
         <button type="submit" disabled={busy} className="btn btn-primary w-full !h-14">
           {busy ? 'Please wait...' : mode === 'signin' ? 'Sign in' : 'Create account'}
         </button>

@@ -4,7 +4,8 @@
  * storing them in plain text in localStorage; this is NOT real security and
  * must be replaced by Supabase Auth (or similar) before going live.
  */
-import type { AuthService, Customer, NewsletterService, NewOrder, Order, OrderService } from './types';
+import type { AuthService, CatalogService, Customer, NewsletterService, NewOrder, Order, OrderService } from './types';
+import { CATEGORY_LABELS, PRODUCTS } from '../data/products';
 
 const USERS_KEY = 'pc-demo-users-v1';
 const SESSION_KEY = 'pc-demo-session-v1';
@@ -112,6 +113,10 @@ class LocalAuthService implements AuthService {
     return { customer: c, error: null };
   }
 
+  async isAdmin() {
+    return false;
+  }
+
   onChange(listener: (c: Customer | null) => void) {
     this.listeners.add(listener);
     return () => {
@@ -152,6 +157,17 @@ class LocalNewsletterService implements NewsletterService {
   }
 }
 
+class LocalCatalogService implements CatalogService {
+  async listProducts() {
+    return PRODUCTS;
+  }
+
+  async listCategories() {
+    return Object.entries(CATEGORY_LABELS).map(([slug, name]) => ({ id: slug, slug, name }));
+  }
+}
+
+export const localCatalogService = new LocalCatalogService();
 export const localAuthService = new LocalAuthService();
 export const localOrderService = new LocalOrderService();
 export const localNewsletterService = new LocalNewsletterService();

@@ -1,0 +1,124 @@
+/**
+ * Admin data access for /admin (Supabase only). Every write is checked by RLS
+ * with pc_is_admin(), so these calls fail for anyone who is not in pc_admins.
+ */
+import { getSupabase } from '../lib/supabase';
+import { ORDER_SELECT, PRODUCT_SELECT, orderFromRow, type OrderRow, type ProductRow } from './supabase';
+import type { CategoryInfo, Order, OrderStatus } from './types';
+import type { ProductColour } from '../data/products';
+
+export type AdminProduct = ProductRow & { category_id: string | null };
+export type AdminOrder = Order & { email: string };
+
+export type ProductInput = {
+  slug: string;
+  name: string;
+  subtitle: string;
+  category_id: string | null;
+  product_group: 'apparel' | 'riding-gear' | 'accessories';
+  price: number;
+  compare_at_price: number | null;
+  colours: ProductColour[];
+  description: string;
+  details: string[];
+  fit_care: string[];
+  is_new: boolean;
+  is_best_seller: boolean;
+  is_active: boolean;
+};
+
+export type VariantInput = { size: string; stock: number; sku: string | null };
+
+function fail(error: { message: string } | null): asserts error is null {
+  if (error) throw new Error(error.message);
+}
+
+export const STANDARD_SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
+
+export const adminApi = {
+  async listCategories(): Promise<CategoryInfo[]> {
+    const { data, error } = await getSupabase().from('pc_categories').select('id, slug, name').order('sort_order');
+    fail(error);
+    return data ?? [];
+  },
+
+  async listProducts(): Promise<AdminProduct[]> {
+    const { data, error } = await getSupabase()
+      .from('pc_products')
+      .select(`category_id, ${PRODUCT_SELECT}`)
+      .order('sort_order')
+      .order('created_at', { ascending: false });
+    fail(error);
+    return (data ?? []) as unknown as AdminProduct[];
+  },
+
+  async getProduct(id: string): Promise<AdminProduct | null> {
+    const { data, error } = await getSupabase().from('pc_products').select(`category_id, ${PRODUCT_SELECT}`).eq('id', id).maybeSingle();
+    fail(error);
+    return (data as unknown as AdminProduct) ?? null;
+  },
+
+  async createProduct(input: ProductInput): Promise<string> {
+    const sb = getSupabase();
+    const { data: last } = await sb.from('pc_products').select('sort_order').order('sort_order', { ascending: false }).limit(1);
+    const sort_order = ((last?.[0]?.sort_order as number | undefined) ?? 0) + 1;
+    const { data, error } = await sb.from('pc_products').insert({ ...input, sort_order }).select('id').single();
+    fail(error);
+    return data.id as string;
+  },
+
+  async updateProduct(id: string, input: ProductInput): Promise<void> {
+    const { error } = await getSupabase().from('pc_products').update(input).eq('id', id);
+    fail(error);
+  },
+
+  async deleteProduct(id: string): Promise<void> {
+    const { error } = await getSupabase().from('pc_products').delete().eq('id', id);
+    fail(error);
+  },
+
+  /** Replace the product's sizes: upsert the given rows, delete sizes no longer listed. */
+  async saveVariants(productId: string, variants: VariantInput[]): Promise<void> {
+    const sb = getSupabase();
+    const rows = variants.map((v, i) => ({ product_id: productId, size: v.size.trim(), stock: Math.max(0, Math.floor(v.stock)), sku: v.sku?.trim() || null, sort_order: i }));
+    if (rows.length) {
+      const { error } = await sb.from('pc_product_variants').upsert(rows, { onConflict: 'product_id,size' });
+      fail(error);
+    }
+    const keep = rows.map((r) => r.size);
+    let del = sb.from('pc_product_variants').delete().eq('product_id', productId);
+    if (keep.length) del = del.not('size', 'in', `(${keep.map((s) => `"${s.replace(/"/g, '')}"`).join(',')})`);
+    const { error } = await del;
+    fail(error);
+  },
+
+  async addImage(productId: string, url: string, r2Key: string | null, alt: string, sortOrder: number): Promise<void> {
+    const { error } = await getSupabase().from('pc_product_images').insert({ product_id: productId, url, r2_key: r2Key, alt, sort_order: sortOrder });
+    fail(error);
+  },
+
+  async deleteImage(id: string): Promise<void> {
+    const { error } = await getSupabase().from('pc_product_images').delete().eq('id', id);
+    fail(error);
+  },
+
+  async reorderImages(orderedIds: string[]): Promise<void> {
+    const sb = getSupabase();
+    const results = await Promise.all(orderedIds.map((id, i) => sb.from('pc_product_images').update({ sort_order: i }).eq('id', id)));
+    const bad = results.find((r) => r.error);
+    if (bad?.error) throw new Error(bad.error.message);
+  },
+
+  async listOrders(status: OrderStatus | 'all'): Promise<AdminOrder[]> {
+    let q = getSupabase().from('pc_orders').select(ORDER_SELECT).order('created_at', { ascending: false }).limit(200);
+    if (status !== 'all') q = q.eq('status', status);
+    const { data, error } = await q;
+    fail(error);
+    return ((data ?? []) as unknown as OrderRow[]).map((r) => ({ ...orderFromRow(r), email: r.email }));
+  },
+
+  async updateOrderStatus(id: string, status: OrderStatus): Promise<void> {
+    const { error } = await getSupabase().from('pc_orders').update({ status }).eq('id', id);
+    fail(error);
+  },
+};

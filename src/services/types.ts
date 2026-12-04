@@ -1,8 +1,9 @@
 /**
- * Backend contracts. The storefront only talks to these interfaces, so the
- * localStorage mock in ./mock can be swapped for a dedicated Prime Clothing
- * Supabase project later without touching the UI.
+ * Backend contracts. The storefront only talks to these interfaces. ./supabase
+ * implements them on the shared Supabase project (pc_ tables); ./mock is the
+ * localStorage demo backend used when Supabase env vars are missing.
  */
+import type { Product } from '../data/products';
 
 export type Customer = {
   id: string;
@@ -12,7 +13,8 @@ export type Customer = {
   createdAt: string;
 };
 
-export type AuthResult = { customer: Customer | null; error: string | null };
+/** `notice` is set when sign-up worked but the email must be confirmed first. */
+export type AuthResult = { customer: Customer | null; error: string | null; notice?: string | null };
 
 export interface AuthService {
   getCurrentCustomer(): Promise<Customer | null>;
@@ -21,6 +23,8 @@ export interface AuthService {
   signOut(): Promise<void>;
   updateProfile(id: string, patch: Partial<Pick<Customer, 'fullName' | 'phone'>>): Promise<AuthResult>;
   onChange(listener: (customer: Customer | null) => void): () => void;
+  /** Prime Clothing admin (pc_admins), checked with pc_is_admin(). */
+  isAdmin(): Promise<boolean>;
 }
 
 export type OrderLine = {
@@ -73,4 +77,11 @@ export interface OrderService {
 
 export interface NewsletterService {
   subscribe(email: string): Promise<void>;
+}
+
+export type CategoryInfo = { id: string; slug: string; name: string };
+
+export interface CatalogService {
+  listProducts(): Promise<Product[]>;
+  listCategories(): Promise<CategoryInfo[]>;
 }

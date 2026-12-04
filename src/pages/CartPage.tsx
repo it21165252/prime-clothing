@@ -3,13 +3,14 @@ import { useCart } from '../contexts/CartContext';
 import { CartLineItem } from '../components/CartLineItem';
 import { FreeDeliveryProgress } from '../components/FreeDeliveryProgress';
 import { deliveryFeeFor, formatLKR } from '../lib/format';
-import { PRODUCTS } from '../data/products';
+import { useCatalog } from '../contexts/CatalogContext';
 import { ProductCard } from '../components/ProductCard';
 
 export default function CartPage() {
   const { items, itemCount, subtotal } = useCart();
   const delivery = deliveryFeeFor(subtotal);
-  const suggestions = PRODUCTS.filter((p) => p.group === 'accessories' && !items.some((i) => i.productId === p.id)).slice(0, 4);
+  const { products } = useCatalog();
+  const suggestions = products.filter((p) => p.group === 'accessories' && !items.some((i) => i.productId === p.id)).slice(0, 4);
 
   return (
     <div className="mx-auto max-w-[1600px] px-4 md:px-8 py-10 md:py-14">
