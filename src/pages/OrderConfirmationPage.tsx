@@ -6,14 +6,14 @@ import { formatLKR } from '../lib/format';
 import { ArrowRight, BagIcon } from '../components/Icons';
 
 const PAYMENT_LABEL: Record<Order['paymentMethod'], string> = {
-  cod: 'Cash on delivery',
   bank_transfer: 'Bank transfer',
+  whatsapp: 'Order via WhatsApp',
   card: 'Card',
 };
 
 const PAYMENT_NOTE: Record<Order['paymentMethod'], string> = {
-  cod: 'Pay in cash when your order arrives. Please keep the exact amount ready if you can.',
   bank_transfer: 'Transfer the total using your order number as the reference. We ship as soon as the payment clears.',
+  whatsapp: 'We will contact you on WhatsApp to confirm the order and share payment details.',
   card: 'Your card has been charged.',
 };
 

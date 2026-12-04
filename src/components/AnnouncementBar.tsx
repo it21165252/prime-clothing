@@ -3,7 +3,7 @@ import { FREE_DELIVERY_THRESHOLD, formatLKR } from '../lib/format';
 const MESSAGES = [
   `Free island-wide delivery on orders over ${formatLKR(FREE_DELIVERY_THRESHOLD)}`,
   'Cash on delivery available across Sri Lanka',
-  'Free exchanges within 14 days',
+  'Easy returns and size swaps',
   'Part of the Prime Racing family',
 ];
 

@@ -10,6 +10,7 @@ import {
   type CollectionHandle,
   type Product,
 } from '../data/products';
+import { useProducts } from '../contexts/ProductsContext';
 import { ProductCard } from '../components/ProductCard';
 import { ChevronDown, CloseIcon, FilterIcon } from '../components/Icons';
 
@@ -58,7 +59,11 @@ function CollectionView({ mode, handle, query }: { mode: Mode; handle: string; q
     ? { title: query ? `Search: ${query}` : 'Search', blurb: '' }
     : COLLECTIONS[handle as CollectionHandle] ?? COLLECTIONS.all;
 
-  const base: Product[] = useMemo(() => (mode === 'search' ? searchProducts(query) : getCollectionProducts(handle)), [mode, query, handle]);
+  const { products: catalogue } = useProducts();
+  const base: Product[] = useMemo(
+    () => (mode === 'search' ? searchProducts(catalogue, query) : getCollectionProducts(catalogue, handle)),
+    [catalogue, mode, query, handle]
+  );
 
   const facets = useMemo(() => {
     const categories = [...new Set(base.map((p) => p.category))] as CategorySlug[];

@@ -59,10 +59,15 @@ export function Newsletter({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
       return;
     }
     setBusy(true);
-    await newsletterService.subscribe(email.trim().toLowerCase());
-    setBusy(false);
-    setEmail('');
-    toast.success("You're in. Watch your inbox for new drops.");
+    try {
+      await newsletterService.subscribe(email.trim().toLowerCase());
+      setEmail('');
+      toast.success("You're in. Watch your inbox for new drops.");
+    } catch {
+      toast.error('Could not subscribe right now. Please try again.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -89,9 +94,9 @@ export function Footer() {
         <div className="mx-auto max-w-[1600px] px-4 md:px-8 py-6 grid grid-cols-2 md:grid-cols-4 gap-6 text-white/70">
           {[
             ['Island-wide delivery', `Free over ${formatLKR(FREE_DELIVERY_THRESHOLD)}`],
-            ['Cash on delivery', 'Pay when it arrives'],
-            ['14-day exchanges', 'Size not right? Swap it'],
-            ['Secure payments', 'Visa, Mastercard, bank transfer'],
+            ['Order via WhatsApp', 'Confirm and pay with our team'],
+            ['Easy returns', 'Simple size swaps and support'],
+            ['Secure payments', 'Visa, Mastercard, bank transfer, WhatsApp'],
           ].map(([t, s]) => (
             <div key={t}>
               <p className="label text-white">{t}</p>
@@ -146,7 +151,7 @@ export function Footer() {
         <div className="mx-auto max-w-[1600px] px-4 md:px-8 py-5 flex flex-col md:flex-row gap-3 md:items-center justify-between text-xs text-white/50">
           <p>© {new Date().getFullYear()} Prime Clothing (Pvt) Ltd. A Prime Racing company. All rights reserved.</p>
           <div className="flex items-center gap-2">
-            {['VISA', 'Mastercard', 'AMEX', 'COD', 'Bank Transfer'].map((m) => (
+            {['VISA', 'Mastercard', 'AMEX', 'Bank Transfer', 'WhatsApp'].map((m) => (
               <span key={m} className="border border-white/20 px-2 py-1 text-[10px] font-semibold tracking-wider">{m}</span>
             ))}
           </div>

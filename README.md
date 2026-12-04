@@ -25,11 +25,26 @@ npm run dev -- --port 5174
 | `/account` | Profile with order history and details |
 | `/pages/:slug` | Info pages (`delivery`, `returns`, `size-guide`, `contact`, `about`, `terms`, `privacy`) |
 
-## Data and backend (demo)
+## Data and backend
 
-- `src/data/products.ts` is a **demo catalogue** (20 products) using Unsplash stock photos. Replace with real products and photography.
-- Auth, orders and newsletter signups run against a **localStorage mock** (`src/services/mock.ts`) behind the interfaces in `src/services/types.ts`.
-  `src/services/index.ts` is the single switch point. To go live, create a dedicated Prime Clothing Supabase project (do not reuse Prime Racing's), implement the same interfaces, and fill in `.env.local` from `.env.example`.
+The app runs in one of two modes, chosen in `src/services/index.ts`:
+
+- **Demo (default):** `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` empty. Catalogue comes from `src/data/products.ts`; auth, orders and newsletter use a localStorage mock (`src/services/mock.ts`). `/admin` is open and admin edits to products live only in memory for the session.
+- **Supabase:** both env vars set. Catalogue, size availability, auth, orders, newsletter and image uploads all use Supabase (`src/services/supabase.ts`, `src/services/catalog.ts`). `/admin` requires a signed-in user whose `user_profiles.role` is `admin`.
+
+### Supabase setup
+
+Use a **dedicated** Prime Clothing project (never the Prime Racing one).
+
+1. In the Supabase SQL editor run `supabase/migrations/001_prime_clothing.sql`, then `supabase/migrations/002_seed_products.sql`.
+2. In Authentication settings, turn off "Confirm email" if you want sign-up to log customers in straight away (otherwise they must confirm by email first).
+3. Copy `.env.example` to `.env.local` and fill in the project URL and anon key.
+4. Sign up on the site, then promote yourself in the SQL editor:
+   `update public.user_profiles set role = 'admin' where email = 'you@example.com';`
+5. Open `/admin`. Product images you upload go to the public `product-images` storage bucket.
+
+Notes: stock is a per-size in/out switch (`product_sizes.in_stock`), there are no quantities. Orders are created through the `create_order` RPC, which takes prices from the catalogue and rejects out-of-stock sizes. Admin-added customers get a random password and can use "forgot password" later.
+
 - The cart persists in localStorage with colour and size variants.
 
 ## Coming Soon page

@@ -9,6 +9,8 @@ export type Customer = {
   email: string;
   fullName: string;
   phone?: string;
+  /** Set by the Supabase backend (user_profiles.role). The demo backend leaves it undefined. */
+  role?: 'admin' | 'user';
   createdAt: string;
 };
 
@@ -20,6 +22,9 @@ export interface AuthService {
   signUp(input: { email: string; password: string; fullName: string }): Promise<AuthResult>;
   signOut(): Promise<void>;
   updateProfile(id: string, patch: Partial<Pick<Customer, 'fullName' | 'phone'>>): Promise<AuthResult>;
+  createCustomer(input: { fullName: string; email: string; phone?: string }): Promise<AuthResult>;
+  deleteCustomer(id: string): Promise<boolean>;
+  listCustomers(): Promise<Customer[]>;
   onChange(listener: (customer: Customer | null) => void): () => void;
 }
 
@@ -45,7 +50,7 @@ export type ShippingAddress = {
   postalCode?: string;
 };
 
-export type PaymentMethod = 'cod' | 'bank_transfer' | 'card';
+export type PaymentMethod = 'bank_transfer' | 'whatsapp' | 'card';
 export type OrderStatus = 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
 
 export type Order = {
@@ -69,6 +74,10 @@ export interface OrderService {
   createOrder(input: NewOrder): Promise<Order>;
   getOrder(id: string): Promise<Order | null>;
   listOrdersForCustomer(customerId: string): Promise<Order[]>;
+  listAllOrders(): Promise<Order[]>;
+  updateOrderStatus(id: string, status: OrderStatus): Promise<Order | null>;
+  updateOrder(id: string, patch: Partial<Pick<Order, 'shipping' | 'paymentMethod' | 'notes'>>): Promise<Order | null>;
+  deleteOrder(id: string): Promise<boolean>;
 }
 
 export interface NewsletterService {

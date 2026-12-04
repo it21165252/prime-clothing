@@ -24,10 +24,10 @@ const PAGES: Record<string, { title: string; body: ReactNode }> = {
     title: 'Returns & Exchanges',
     body: (
       <>
-        <p>Not the right fit? Unworn items with original tags can be exchanged for a different size or colour within 14 days of delivery.</p>
+        <p>Not the right fit? Unworn items with original tags can be exchanged for a different size or colour.</p>
         <ul>
           <li>Contact us with your order number to start an exchange.</li>
-          <li>Size exchanges are free. We collect the item and deliver the replacement.</li>
+          <li>We will guide you through the exchange process and replacement delivery.</li>
           <li>For hygiene reasons gloves and caps can only be exchanged if unused and sealed.</li>
           <li>Refunds are issued for faulty or incorrect items.</li>
         </ul>

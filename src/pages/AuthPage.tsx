@@ -14,6 +14,7 @@ export default function AuthPage() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,6 +26,7 @@ export default function AuthPage() {
     e.preventDefault();
     setError(null);
     if (mode === 'signup' && !fullName.trim()) return setError('Please enter your name.');
+    if (mode === 'signup' && password !== confirmPassword) return setError('Passwords do not match.');
     setBusy(true);
     const { error: err } = mode === 'signin' ? await signIn(email, password) : await signUp(email, password, fullName);
     setBusy(false);
@@ -41,7 +43,7 @@ export default function AuthPage() {
         {(['signin', 'signup'] as const).map((m) => (
           <button
             key={m}
-            onClick={() => { setMode(m); setError(null); }}
+            onClick={() => { setMode(m); setError(null); setConfirmPassword(''); }}
             className={`label pb-4 -mb-px border-b-2 ${mode === m ? 'border-ink' : 'border-transparent text-neutral-400'}`}
           >
             {m === 'signin' ? 'Sign in' : 'Join'}
@@ -68,6 +70,18 @@ export default function AuthPage() {
           <span className="label !text-[0.65rem] block mb-1.5">Password</span>
           <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} required minLength={6} />
         </label>
+        {mode === 'signup' && (
+          <label className="block">
+            <span className="label !text-[0.65rem] block mb-1.5">Confirm password</span>
+            <PasswordInput
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              autoComplete="new-password"
+              required
+              minLength={6}
+            />
+          </label>
+        )}
         {error && <p className="text-sm text-prime" role="alert">{error}</p>}
         <button type="submit" disabled={busy} className="btn btn-primary w-full !h-14">
           {busy ? 'Please wait...' : mode === 'signin' ? 'Sign in' : 'Create account'}

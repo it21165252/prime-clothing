@@ -3,9 +3,12 @@
  * Product names, prices, stock and copy are illustrative only. Product images are
  * 3:4 crops of the client-supplied Prime Clothing shoots (public/products/<slug>/,
  * cut from public/categories, public/hero and public/lifestyle) used as stand-ins
- * until per-product photography is shot. Replace this file with data from the
- * Prime Clothing backend (Supabase) once it exists.
+ * until per-product photography is shot. This list is the demo-mode catalogue and the
+ * source for supabase/migrations/002_seed_products.sql; with Supabase configured the
+ * storefront reads products from the database instead (see ProductsContext).
  */
+import { isAdminSizeOutOfStock } from '../lib/adminStock';
+import { isSupabaseConfigured } from '../lib/supabase';
 
 export type CategorySlug = 'tees' | 'hoodies' | 'jackets' | 'jerseys' | 'pants' | 'caps' | 'gloves' | 'bags';
 export type CollectionHandle =
@@ -304,44 +307,62 @@ export const LIFESTYLE = {
   },
 };
 
-export function getProduct(slug: string): Product | undefined {
-  return PRODUCTS.find((p) => p.slug === slug);
+/**
+ * Catalogue helpers. They take the product list explicitly so they work on
+ * whatever the ProductsProvider loaded (Supabase or the static demo list).
+ */
+export function getProduct(products: Product[], slug: string): Product | undefined {
+  return products.find((p) => p.slug === slug);
 }
 
-export function getCollectionProducts(handle: string): Product[] {
+export function getCollectionProducts(products: Product[], handle: string): Product[] {
   switch (handle as CollectionHandle) {
     case 'new-in':
-      return PRODUCTS.filter((p) => p.isNew).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return products.filter((p) => p.isNew).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     case 'tees':
     case 'hoodies':
     case 'jackets':
     case 'pants':
-      return PRODUCTS.filter((p) => p.category === handle);
+      return products.filter((p) => p.category === handle);
     case 'riding-gear':
-      return PRODUCTS.filter((p) => p.group === 'riding-gear');
+      return products.filter((p) => p.group === 'riding-gear');
     case 'accessories':
-      return PRODUCTS.filter((p) => p.group === 'accessories');
+      return products.filter((p) => p.group === 'accessories');
     case 'best-sellers':
-      return PRODUCTS.filter((p) => p.isBestSeller);
+      return products.filter((p) => p.isBestSeller);
     default:
-      return PRODUCTS;
+      return products;
   }
 }
 
-export function getRelatedProducts(product: Product, limit = 4): Product[] {
-  const same = PRODUCTS.filter((p) => p.id !== product.id && (p.category === product.category || p.group === product.group));
-  const rest = PRODUCTS.filter((p) => p.id !== product.id && !same.includes(p));
+export function getRelatedProducts(products: Product[], product: Product, limit = 4): Product[] {
+  const same = products.filter((p) => p.id !== product.id && (p.category === product.category || p.group === product.group));
+  const rest = products.filter((p) => p.id !== product.id && !same.includes(p));
   return [...same, ...rest].slice(0, limit);
 }
 
+/**
+ * Availability is a per-size in/out switch, not a quantity. Anything in stock reports 10
+ * (the per-order cap used by the bag). With Supabase the switch lives in
+ * product_sizes.in_stock (mapped into product.stock); the localStorage overlay is demo-only.
+ */
 export function stockFor(product: Product, size: string): number {
+  if (!isSupabaseConfigured && isAdminSizeOutOfStock(product.id, size)) return 0;
   return product.stock?.[size] ?? 10;
 }
 
-export function searchProducts(query: string): Product[] {
+export function defaultSizesFor(category: CategorySlug): string[] {
+  if (category === 'gloves') return GLOVE_SIZES;
+  if (category === 'caps' || category === 'bags') return ONE_SIZE;
+  return APPAREL_SIZES;
+}
+
+export const DEFAULT_COLOURS: ProductColour[] = [BLACK];
+
+export function searchProducts(products: Product[], query: string): Product[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
-  return PRODUCTS.filter((p) =>
+  return products.filter((p) =>
     [p.name, p.subtitle, CATEGORY_LABELS[p.category], p.group, ...p.colours.map((c) => c.name)]
       .join(' ')
       .toLowerCase()

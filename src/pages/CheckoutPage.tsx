@@ -14,8 +14,8 @@ const DISTRICTS = [
 ];
 
 const PAYMENT_OPTIONS: { key: PaymentMethod; title: string; text: string }[] = [
-  { key: 'cod', title: 'Cash on delivery', text: 'Pay in cash when your order arrives.' },
   { key: 'bank_transfer', title: 'Bank transfer', text: 'We will email our bank details. Your order ships once payment clears.' },
+  { key: 'whatsapp', title: 'Order via WhatsApp', text: 'We will confirm your order and payment details on WhatsApp.' },
   { key: 'card', title: 'Card payment', text: 'Visa / Mastercard via secure payment gateway (coming soon, demo only).' },
 ];
 
@@ -42,7 +42,7 @@ function CheckoutForm() {
     district: 'Colombo',
     postalCode: '',
   });
-  const [payment, setPayment] = useState<PaymentMethod>('cod');
+  const [payment, setPayment] = useState<PaymentMethod>('bank_transfer');
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<Partial<Record<keyof ShippingAddress, string>>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -70,7 +70,7 @@ function CheckoutForm() {
       return;
     }
     if (payment === 'card') {
-      toast.error('Card payments are not live yet. Please choose cash on delivery or bank transfer.');
+      toast.error('Card payments are not live yet. Please choose bank transfer or Order via WhatsApp.');
       return;
     }
     setSubmitting(true);

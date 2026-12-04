@@ -52,9 +52,13 @@ export default function ComingSoonPage() {
       return;
     }
     setState('busy');
-    // Demo: stored in this browser only until the Prime Clothing backend exists.
-    await newsletterService.subscribe(email.trim().toLowerCase());
-    setState('done');
+    try {
+      await newsletterService.subscribe(email.trim().toLowerCase());
+      setState('done');
+    } catch {
+      setError('Could not subscribe right now. Please try again.');
+      setState('idle');
+    }
   };
 
   const fadeUp = (delay: number) =>
