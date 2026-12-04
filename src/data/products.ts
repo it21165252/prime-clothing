@@ -324,9 +324,14 @@ export function getProduct(list: Product[], slug: string): Product | undefined {
   return list.find((p) => p.slug === slug);
 }
 
-export function getCollectionProducts(list: Product[], handle: string): Product[] {
+export function getCollectionProducts(
+  list: Product[],
+  handle: string,
+  sections?: { newArrivals?: Product[]; bestSellers?: Product[] },
+): Product[] {
   switch (handle) {
     case 'new-in':
+      if (sections?.newArrivals) return sections.newArrivals;
       return list.filter((p) => p.isNew).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     case 'tees':
     case 'hoodies':
@@ -338,6 +343,7 @@ export function getCollectionProducts(list: Product[], handle: string): Product[
     case 'accessories':
       return list.filter((p) => p.group === 'accessories');
     case 'best-sellers':
+      if (sections?.bestSellers) return sections.bestSellers;
       return list.filter((p) => p.isBestSeller);
     default:
       return list;

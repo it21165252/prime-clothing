@@ -29,6 +29,7 @@ const OrderManagementPage = lazy(() => import('./pages/admin/OrderManagementPage
 const UserManagementPage = lazy(() => import('./pages/admin/UserManagementPage'));
 const ProductManagementPage = lazy(() => import('./pages/admin/ProductManagementPage'));
 const ProductEditorPage = lazy(() => import('./pages/admin/ProductEditorPage'));
+const HomepagePage = lazy(() => import('./pages/admin/HomepagePage'));
 
 function AdminFallback() {
   return (
@@ -61,6 +62,7 @@ export default function App() {
               <Route path="products" element={<ProductManagementPage />} />
               <Route path="products/new" element={<ProductEditorPage />} />
               <Route path="products/:id" element={<ProductEditorPage />} />
+              <Route path="homepage" element={<HomepagePage />} />
             </Route>
 
             <Route element={<StorefrontLayout />}>

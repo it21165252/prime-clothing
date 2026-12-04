@@ -9,6 +9,8 @@ import type {
   AuthResult,
   AuthService,
   CatalogService,
+  HomepageSection,
+  HomepageSectionKey,
   CategoryInfo,
   Customer,
   NewOrder,
@@ -93,6 +95,41 @@ class SupabaseCatalogService implements CatalogService {
     const { data, error } = await getSupabase().from('pc_categories').select('id, slug, name').order('sort_order');
     if (error) throw error;
     return data ?? [];
+  }
+
+  async listHomepageSections(): Promise<HomepageSection[]> {
+    const keys: HomepageSectionKey[] = ['new-arrivals', 'best-sellers'];
+    try {
+      const results = await Promise.all(
+        keys.map(async (key) => {
+          const { data, error } = await getSupabase().rpc('pc_homepage_product_ids', { p_key: key });
+          if (error) throw error;
+          const rows = (data ?? []) as { product_id: string; sort_order: number; source_kind: string }[];
+          return {
+            key,
+            productIds: rows.map((r) => r.product_id),
+            sourceKind: (rows[0]?.source_kind === 'fallback' ? 'fallback' : 'curated') as HomepageSection['sourceKind'],
+          };
+        }),
+      );
+      return results;
+    } catch (e) {
+      console.error('[catalog] homepage sections', e);
+      // Keep the storefront usable if the RPC is missing: use the product flags.
+      const products = await this.listProducts();
+      return [
+        {
+          key: 'new-arrivals',
+          productIds: [...products].filter((p) => p.isNew).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((p) => p.id),
+          sourceKind: 'fallback',
+        },
+        {
+          key: 'best-sellers',
+          productIds: products.filter((p) => p.isBestSeller).slice(0, 8).map((p) => p.id),
+          sourceKind: 'fallback',
+        },
+      ];
+    }
   }
 }
 

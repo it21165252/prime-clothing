@@ -81,7 +81,16 @@ export interface NewsletterService {
 
 export type CategoryInfo = { id: string; slug: string; name: string };
 
+export type HomepageSectionKey = 'new-arrivals' | 'best-sellers';
+
+export type HomepageSection = {
+  key: HomepageSectionKey;
+  productIds: string[];
+  sourceKind: 'curated' | 'fallback';
+};
+
 export interface CatalogService {
   listProducts(): Promise<Product[]>;
   listCategories(): Promise<CategoryInfo[]>;
+  listHomepageSections(): Promise<HomepageSection[]>;
 }

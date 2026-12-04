@@ -186,7 +186,7 @@ function SearchOverlay({ open, onClose }: { open: boolean; onClose: () => void }
 function SearchPanel({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState('');
   const navigate = useNavigate();
-  const { products } = useCatalog();
+  const { products, loading } = useCatalog();
   const results = searchProducts(products, q).slice(0, 6);
 
   const submit = (e: { preventDefault: () => void }) => {
@@ -222,6 +222,15 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
                 </button>
               ))}
             </div>
+          </div>
+        ) : loading ? (
+          <div className="grid grid-cols-2 md:grid-cols-6 gap-4" role="status" aria-label="Searching products">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="animate-pulse" aria-hidden>
+                <div className="aspect-[4/5] bg-mist" />
+                <div className="mt-2 h-3 w-2/3 bg-mist" />
+              </div>
+            ))}
           </div>
         ) : results.length === 0 ? (
           <p className="text-neutral-500">No results for "{q}".</p>
