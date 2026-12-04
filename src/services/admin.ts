@@ -3,6 +3,7 @@
  * with pc_is_admin(), so these calls fail for anyone who is not in pc_admins.
  */
 import { getSupabase } from '../lib/supabase';
+import { invokeAdminFunction } from '../lib/adminFunctions';
 import { ORDER_SELECT, PRODUCT_SELECT, orderFromRow, type OrderRow, type ProductRow } from './supabase';
 import type { CategoryInfo, HomepageSectionKey, Order, OrderStatus } from './types';
 import type { ProductColour } from '../data/products';
@@ -137,6 +138,22 @@ export const adminApi = {
     const { data, error } = await getSupabase().rpc('pc_list_profiles');
     fail(error);
     return (data ?? []) as AdminProfile[];
+  },
+
+  async createUser(input: {
+    email: string;
+    password: string;
+    fullName: string;
+    phone: string | null;
+    role: 'customer' | 'admin';
+  }): Promise<{ user_id: string }> {
+    return invokeAdminFunction<{ user_id: string }>('pc-admin-create-user', {
+      email: input.email,
+      password: input.password,
+      full_name: input.fullName,
+      phone: input.phone,
+      role: input.role,
+    });
   },
 
   async setAdmin(userId: string, isAdmin: boolean): Promise<void> {

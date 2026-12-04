@@ -13,6 +13,7 @@ export default function UserManagementPage() {
   const [active, setActive] = useState<AdminProfile | null>(null);
   const [editing, setEditing] = useState<AdminProfile | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [creating, setCreating] = useState(false);
 
   const refresh = () =>
     Promise.all([adminApi.listProfiles(), adminApi.listOrders('all')])
@@ -62,9 +63,14 @@ export default function UserManagementPage() {
 
   return (
     <div>
-      <div>
-        <h1 className="font-display text-5xl font-extrabold">User Management</h1>
-        <p className="mt-2 text-sm text-white/55">View customer profiles and grant or revoke admin access.</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-5xl font-extrabold">User Management</h1>
+          <p className="mt-2 text-sm text-white/55">Create users, view customer profiles and grant or revoke admin access.</p>
+        </div>
+        <button type="button" className="btn btn-red !h-10" onClick={() => setCreating(true)}>
+          + Create user
+        </button>
       </div>
 
       <div className="mt-6">
@@ -161,6 +167,17 @@ export default function UserManagementPage() {
         </div>
       )}
 
+      {creating && (
+        <CreateUserModal
+          onClose={() => setCreating(false)}
+          onCreated={async (role, email) => {
+            setCreating(false);
+            await refresh();
+            toast.success(role === 'admin' ? `Admin ${email} created` : `Customer ${email} created`);
+          }}
+        />
+      )}
+
       {editing && (
         <UserFormModal
           title="Edit user"
@@ -242,5 +259,133 @@ function Field({ label, value, onChange }: { label: string; value: string; onCha
         className="h-10 w-full rounded-lg border border-white/20 bg-[#141414] px-3 text-sm text-white outline-none focus:border-red-500"
       />
     </label>
+  );
+}
+
+function generatePassword(length = 14): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%';
+  const bytes = new Uint32Array(length);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => chars[b % chars.length]).join('');
+}
+
+function CreateUserModal({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated: (role: 'customer' | 'admin', email: string) => Promise<void>;
+}) {
+  const [form, setForm] = useState({ fullName: '', email: '', phone: '', password: '' });
+  const [role, setRole] = useState<'customer' | 'admin'>('customer');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    const email = form.email.trim().toLowerCase();
+    if (!form.fullName.trim()) return setError('Enter the user\'s name.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setError('Enter a valid email address.');
+    if (form.password.length < 8) return setError('Password must be at least 8 characters.');
+    setBusy(true);
+    setError(null);
+    try {
+      await adminApi.createUser({
+        email,
+        password: form.password,
+        fullName: form.fullName.trim(),
+        phone: form.phone.trim() || null,
+        role,
+      });
+      await onCreated(role, email);
+    } catch (e) {
+      setError(getErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 p-4" onClick={onClose}>
+      <form
+        className="mx-auto mt-10 max-w-xl rounded-xl border border-white/10 bg-[#141414] p-5"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <h2 className="text-xl font-semibold text-white/90">Create user</h2>
+        <p className="mt-1 text-sm text-white/50">The account is ready to use right away. Share the password with the user.</p>
+        <div className="mt-4 grid gap-3">
+          <Field label="Full name" value={form.fullName} onChange={(v) => setForm((f) => ({ ...f, fullName: v }))} />
+          <Field label="Email" value={form.email} onChange={(v) => setForm((f) => ({ ...f, email: v }))} />
+          <Field label="Phone (optional)" value={form.phone} onChange={(v) => setForm((f) => ({ ...f, phone: v }))} />
+          <label className="block">
+            <span className="mb-1 block text-xs uppercase tracking-wider text-white/45">Password</span>
+            <div className="flex gap-2">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={form.password}
+                autoComplete="new-password"
+                onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+                className="h-10 w-full rounded-lg border border-white/20 bg-[#141414] px-3 text-sm text-white outline-none focus:border-red-500"
+              />
+              <button
+                type="button"
+                className="h-10 shrink-0 rounded-lg border border-white/20 px-3 text-xs text-white/70 hover:text-white"
+                onClick={() => setShowPassword((s) => !s)}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+              <button
+                type="button"
+                className="h-10 shrink-0 rounded-lg border border-white/20 px-3 text-xs text-white/70 hover:text-white"
+                onClick={() => {
+                  setForm((f) => ({ ...f, password: generatePassword() }));
+                  setShowPassword(true);
+                }}
+              >
+                Generate
+              </button>
+            </div>
+            <span className="mt-1 block text-xs text-white/40">At least 8 characters.</span>
+          </label>
+          <div>
+            <span className="mb-1 block text-xs uppercase tracking-wider text-white/45">Role</span>
+            <div className="grid grid-cols-2 gap-2">
+              {(['customer', 'admin'] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setRole(r)}
+                  className={`rounded-lg border px-3 py-2 text-left text-sm transition ${
+                    role === r
+                      ? r === 'admin'
+                        ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
+                        : 'border-red-500/60 bg-red-500/10 text-white'
+                      : 'border-white/15 bg-white/5 text-white/60 hover:text-white'
+                  }`}
+                >
+                  <span className="block font-semibold">{r === 'admin' ? 'Admin' : 'Customer'}</span>
+                  <span className="block text-xs opacity-70">
+                    {r === 'admin' ? 'Full access to this admin panel' : 'Can shop and see their orders'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
+        <div className="mt-5 flex justify-end gap-3">
+          <button type="button" className="btn btn-outline !h-10 !border-white/25 !text-white" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" disabled={busy} className="btn btn-red !h-10">
+            {busy ? 'Creating...' : 'Create user'}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }
