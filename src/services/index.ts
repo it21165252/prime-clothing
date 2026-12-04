@@ -1,8 +1,8 @@
 /**
  * Single place that decides which backend the storefront uses.
- * With VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY set, everything runs on the
- * shared Supabase project (pc_ tables). Without them it falls back to the
- * localStorage demo backend in ./mock.
+ * The built-in public URL and anon key (or VITE_SUPABASE_* overrides) run the
+ * store on the dedicated project (pc_ tables). The localStorage demo in ./mock
+ * is only used if those defaults are removed and the env vars are empty.
  */
 import { isSupabaseConfigured } from '../lib/supabase';
 import { localAuthService, localCatalogService, localNewsletterService, localOrderService } from './mock';

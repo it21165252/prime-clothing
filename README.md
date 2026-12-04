@@ -27,9 +27,8 @@ npm run dev -- --port 5174
 
 ## Data and backend (Supabase)
 
-The store runs on the **shared Supabase project `qkbndxinkkfqjsrkdvvx`** (also used by Athena and StudyBuddy).
-Every Prime Clothing object is prefixed `pc_` so it is easy to tell apart. Logins use the project's shared
-`auth.users` list; Prime Clothing roles and data live only in `pc_` tables.
+The store runs on the **dedicated Supabase project `wlhqutqfpblnbacowfdf`** (ap-southeast-1).
+Every Prime Clothing object is still prefixed `pc_`. The public project URL and anon key are built into the app, so Vercel env vars are not required; `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` can still override them.
 
 | Object | Purpose |
 | --- | --- |
@@ -46,15 +45,17 @@ Every Prime Clothing object is prefixed `pc_` so it is easy to tell apart. Login
 
 - SQL lives in `supabase/migrations/` and is applied directly to the project (named `pc_*` migrations). Do not run `supabase db push`
   against this shared project.
-- `src/services/index.ts` is the switch point. With `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` set the store uses
-  `src/services/supabase.ts`; without them it falls back to the localStorage demo (`src/services/mock.ts`).
+- `src/services/index.ts` is the switch point. The built-in public URL and anon key select `src/services/supabase.ts`.
+  Clear both env vars and the defaults only if you need the localStorage demo (`src/services/mock.ts`).
 - `src/data/products.ts` is the demo catalogue and the source of the seed (`20261205000300_pc_seed_products.sql`).
 - `/admin` (Prime Clothing admins only): product CRUD, sizes and stock, image upload and reorder via R2, orders and status.
   Cancelling an order puts its stock back.
-- To make someone an admin, run in the SQL editor:
-  `insert into public.pc_admins (user_id) select id from auth.users where email = 'person@example.com';`
+- To make someone an admin after they have signed up once, run in the SQL editor:
+  `insert into public.pc_admins (user_id) select id from auth.users where lower(email) = 'person@example.com';`
+  The first owner account should use `gihansudeeparandimal@gmail.com`.
 - R2 upload secrets for the Edge Function: `PC_R2_ACCESS_KEY_ID`, `PC_R2_SECRET_ACCESS_KEY` (an R2 API token with
   Object Read and Write on `primeclothing`). Optional: `PC_R2_ACCOUNT_ID`, `PC_R2_BUCKET`, `PC_R2_PUBLIC_BASE`.
+  Set these in the Supabase dashboard under Edge Functions > Secrets, not in the frontend or in git.
   Bucket CORS is in `supabase/r2-cors.json`.
 - The cart persists in localStorage with colour and size variants.
 

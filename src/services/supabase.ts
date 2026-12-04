@@ -1,7 +1,6 @@
 /**
- * Supabase implementation of the service contracts (shared project
- * qkbndxinkkfqjsrkdvvx). Prime Clothing data lives only in pc_ tables;
- * logins use the project's shared auth.users list.
+ * Supabase implementation of the service contracts (dedicated project
+ * wlhqutqfpblnbacowfdf). Prime Clothing data lives in pc_ tables.
  */
 import type { User } from '@supabase/supabase-js';
 import { getSupabase } from '../lib/supabase';
