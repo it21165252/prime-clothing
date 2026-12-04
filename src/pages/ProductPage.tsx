@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { toast } from 'sonner';
-import { categoryLabel, getProduct, getRelatedProducts, stockFor, type Product } from '../data/products';
+import { categoryLabel, getProduct, getRelatedProducts, isSizeAvailable, isSoldOut, MAX_LINE_QTY, type Product } from '../data/products';
 import { useCatalog } from '../contexts/CatalogContext';
 import { useCart } from '../contexts/CartContext';
 import { formatLKR, FREE_DELIVERY_THRESHOLD } from '../lib/format';
@@ -45,7 +45,7 @@ function ProductView({ product }: { product: Product }) {
   const showGuide = product.sizes.length > 1;
 
   const add = () => {
-    if (!size) {
+    if (!size || !isSizeAvailable(product, size)) {
       setSizeError(true);
       return;
     }
@@ -57,7 +57,7 @@ function ProductView({ product }: { product: Product }) {
       price: product.price,
       colour: colour.name,
       size,
-      maxQuantity: stockFor(product, size),
+      maxQuantity: MAX_LINE_QTY,
     });
     toast.success(`${product.name} added to bag`);
     openDrawer();
@@ -154,7 +154,7 @@ function ProductView({ product }: { product: Product }) {
               </div>
               <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
                 {product.sizes.map((s) => {
-                  const out = stockFor(product, s) <= 0;
+                  const out = !isSizeAvailable(product, s);
                   return (
                     <button
                       key={s}
@@ -174,7 +174,11 @@ function ProductView({ product }: { product: Product }) {
               </div>
             </div>
 
-            <button onClick={add} className="btn btn-primary w-full mt-8 !h-14">Add to bag</button>
+            {isSoldOut(product) ? (
+              <button disabled className="btn btn-primary w-full mt-8 !h-14 opacity-50 cursor-not-allowed">Sold out</button>
+            ) : (
+              <button onClick={add} className="btn btn-primary w-full mt-8 !h-14">Add to bag</button>
+            )}
 
             <div className="mt-6 grid grid-cols-2 gap-3 text-xs text-neutral-600">
               <div className="flex items-center gap-2"><TruckIcon size={18} /> Free delivery over {formatLKR(FREE_DELIVERY_THRESHOLD)}</div>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { Product } from '../data/products';
-import { stockFor } from '../data/products';
+import { isSizeAvailable, isSoldOut, MAX_LINE_QTY } from '../data/products';
 import { useCart } from '../contexts/CartContext';
 import { formatLKR } from '../lib/format';
 import { PlusIcon } from './Icons';
@@ -21,7 +21,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
       price: product.price,
       colour: colour.name,
       size,
-      maxQuantity: stockFor(product, size),
+      maxQuantity: MAX_LINE_QTY,
     });
     setQuickOpen(false);
     toast.success(`${product.name} (${size}) added to bag`);
@@ -29,6 +29,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
   };
 
   const oneSize = product.sizes.length === 1;
+  const soldOut = isSoldOut(product);
   /** Hoodie cards zoom into the garment on hover; other categories swap to the second image. */
   const zoomOnHover = product.category === 'hoodies';
 
@@ -68,16 +69,17 @@ export function ProductCard({ product, priority = false }: { product: Product; p
         <div className="absolute top-3 left-3 flex flex-col gap-1 pointer-events-none">
           {product.isNew && <span className="label !text-[0.6rem] bg-white px-2 py-1">New</span>}
           {product.compareAtPrice && <span className="label !text-[0.6rem] bg-prime text-white px-2 py-1">Sale</span>}
+          {soldOut && <span className="label !text-[0.6rem] bg-ink text-white px-2 py-1">Sold out</span>}
         </div>
 
         {/* Quick add */}
         <div className="absolute inset-x-0 bottom-0 p-2 md:p-3">
-          {quickOpen && !oneSize ? (
+          {soldOut ? null : quickOpen && !oneSize ? (
             <div className="bg-white p-3">
               <p className="label !text-[0.62rem] text-neutral-500 mb-2">Quick add: select size</p>
               <div className="flex flex-wrap gap-1.5">
                 {product.sizes.map((s) => (
-                  <button key={s} onClick={() => quickAdd(s)} className="min-w-10 h-9 px-2 border border-neutral-300 text-xs font-semibold hover:bg-ink hover:text-white hover:border-ink transition-colors">
+                  <button key={s} onClick={() => quickAdd(s)} disabled={!isSizeAvailable(product, s)} className="min-w-10 h-9 px-2 border border-neutral-300 text-xs font-semibold hover:bg-ink hover:text-white hover:border-ink transition-colors disabled:pointer-events-none disabled:border-neutral-200 disabled:text-neutral-300 disabled:line-through">
                     {s}
                   </button>
                 ))}

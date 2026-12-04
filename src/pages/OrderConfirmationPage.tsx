@@ -13,7 +13,7 @@ const PAYMENT_LABEL: Record<Order['paymentMethod'], string> = {
 
 const PAYMENT_NOTE: Record<Order['paymentMethod'], string> = {
   cod: 'Pay in cash when your order arrives. Please keep the exact amount ready if you can.',
-  bank_transfer: 'Transfer the total using your order number as the reference. We ship as soon as the payment clears.',
+  bank_transfer: 'Transfer the total using your order number as the reference, then send the payment receipt to us on WhatsApp. We ship as soon as the payment clears.',
   card: 'Your card has been charged.',
 };
 

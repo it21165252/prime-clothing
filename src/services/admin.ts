@@ -39,7 +39,7 @@ export type ProductInput = {
   is_active: boolean;
 };
 
-export type VariantInput = { size: string; stock: number; sku: string | null };
+export type VariantInput = { size: string; is_available: boolean };
 
 function fail(error: { message: string } | null): asserts error is null {
   if (error) throw new Error(error.message);
@@ -92,7 +92,7 @@ export const adminApi = {
   /** Replace the product's sizes: upsert the given rows, delete sizes no longer listed. */
   async saveVariants(productId: string, variants: VariantInput[]): Promise<void> {
     const sb = getSupabase();
-    const rows = variants.map((v, i) => ({ product_id: productId, size: v.size.trim(), stock: Math.max(0, Math.floor(v.stock)), sku: v.sku?.trim() || null, sort_order: i }));
+    const rows = variants.map((v, i) => ({ product_id: productId, size: v.size.trim(), is_available: v.is_available, sort_order: i }));
     if (rows.length) {
       const { error } = await sb.from('pc_product_variants').upsert(rows, { onConflict: 'product_id,size' });
       fail(error);

@@ -3,7 +3,7 @@
  * With Supabase configured, the live catalogue comes from the pc_products tables
  * (seeded from this file by supabase/migrations/20261205000300_pc_seed_products.sql)
  * and this list is only the offline/demo fallback.
- * Product names, prices, stock and copy are illustrative only. Product images are
+ * Product names, prices and copy are illustrative only. Product images are
  * 3:4 crops of the client-supplied Prime Clothing shoots (public/products/<slug>/,
  * cut from public/categories, public/hero and public/lifestyle) used as stand-ins
  * until per-product photography is shot. Replace this file with data from the
@@ -46,8 +46,8 @@ export type Product = {
   fitCare: string[];
   isNew?: boolean;
   isBestSeller?: boolean;
-  /** Units in stock per size (demo). Missing size = 10. */
-  stock?: Record<string, number>;
+  /** Sizes listed but currently not available (we do not track stock). */
+  unavailableSizes?: string[];
   createdAt: string;
 };
 
@@ -356,8 +356,15 @@ export function getRelatedProducts(list: Product[], product: Product, limit = 4)
   return [...same, ...rest].slice(0, limit);
 }
 
-export function stockFor(product: Product, size: string): number {
-  return product.stock?.[size] ?? 10;
+/** Max units of one size per order line (matches pc_place_order). */
+export const MAX_LINE_QTY = 20;
+
+export function isSizeAvailable(product: Product, size: string): boolean {
+  return !product.unavailableSizes?.includes(size);
+}
+
+export function isSoldOut(product: Product): boolean {
+  return product.sizes.length > 0 && product.sizes.every((s) => !isSizeAvailable(product, s));
 }
 
 export function searchProducts(list: Product[], query: string): Product[] {
