@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { adminApi, galleryImages, STANDARD_SIZES, thumbnailImage, type AdminProduct, type ProductInput, type VariantInput } from '../../services/admin';
+import { adminApi, galleryImages, thumbnailImage, type AdminProduct, type ProductInput, type VariantInput } from '../../services/admin';
 import { MAX_GALLERY_IMAGES } from '../../data/products';
 import type { CategoryInfo } from '../../services';
 import { useCatalog } from '../../contexts/CatalogContext';
@@ -45,6 +45,21 @@ const slugify = (s: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 80);
+
+/**
+ * Colour images are linked by colour name. After a save, move images of a renamed colour
+ * to its new name (same position, same number of colours) and make images of a removed
+ * colour shared, so no image is left pointing at a colour that no longer exists.
+ */
+async function syncColourImages(product: AdminProduct, newNames: string[]) {
+  const oldNames = (product.colours ?? []).map((c) => c.name);
+  const used = new Set((product.images ?? []).map((i) => i.colour).filter((c): c is string => !!c));
+  for (const [i, oldName] of oldNames.entries()) {
+    if (!used.has(oldName) || newNames.includes(oldName)) continue;
+    const renamedTo = oldNames.length === newNames.length && !oldNames.includes(newNames[i]) ? newNames[i] : null;
+    await adminApi.moveColourImages(product.id, oldName, renamedTo);
+  }
+}
 
 function toInput(p: AdminProduct): ProductInput {
   return {
@@ -139,6 +154,7 @@ export default function ProductEditorPage() {
               navigate(`/admin/products/${newId}`, { replace: true });
             } else if (product) {
               await adminApi.updateProduct(product.id, input);
+              await syncColourImages(product, input.colours.map((c) => c.name));
               toast.success('Product saved');
               await afterChange();
             }
@@ -196,18 +212,20 @@ function DetailsForm({
   onDelete?: () => Promise<void>;
 }) {
   const [f, setF] = useState<ProductInput>(initial);
-  const [slugTouched, setSlugTouched] = useState(!isNew);
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof ProductInput>(k: K, v: ProductInput[K]) => setF((x) => ({ ...x, [k]: v }));
 
   const submit = async (e: { preventDefault: () => void }) => {
     e.preventDefault();
-    const slug = slugify(f.slug || f.name);
     if (!f.name.trim()) return toast.error('Enter a product name.');
-    if (!slug) return toast.error('Enter a URL slug.');
+    // The page link is made from the name when the product is created and then kept,
+    // so links already shared (and past orders) keep working after a rename.
+    const base = isNew ? slugify(f.name) : f.slug;
+    if (!base) return toast.error('The name needs at least one letter or number.');
     if (!(f.price > 0)) return toast.error('Enter a price above zero.');
     setBusy(true);
     try {
+      const slug = isNew ? await adminApi.uniqueSlug(base) : base;
       await onSave({
         ...f,
         slug,
@@ -219,7 +237,7 @@ function DetailsForm({
       });
     } catch (err) {
       const msg = getErrorMessage(err);
-      toast.error(msg.includes('duplicate key') ? 'That URL slug is already used by another product.' : msg);
+      toast.error(msg.includes('duplicate key') ? 'Another product was just saved with this name. Please save again.' : msg);
     } finally {
       setBusy(false);
     }
@@ -227,29 +245,12 @@ function DetailsForm({
 
   return (
     <form onSubmit={submit} className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Name">
-          <input
-            className={inputClass}
-            value={f.name}
-            onChange={(e) => {
-              set('name', e.target.value);
-              if (!slugTouched) set('slug', slugify(e.target.value));
-            }}
-            required
-          />
-        </Field>
-        <Field label="URL slug" hint={`/products/${f.slug || 'your-product'}`}>
-          <input
-            className={inputClass}
-            value={f.slug}
-            onChange={(e) => {
-              setSlugTouched(true);
-              set('slug', e.target.value.toLowerCase());
-            }}
-          />
-        </Field>
-      </div>
+      <Field
+        label="Name"
+        hint={`Page link: /products/${(isNew ? slugify(f.name) : f.slug) || 'your-product'}${isNew ? ' (made from the name; a number is added if it is taken)' : ''}`}
+      >
+        <input className={inputClass} value={f.name} onChange={(e) => set('name', e.target.value)} required />
+      </Field>
       <Field label="Subtitle" hint="For example: Oversized fit">
         <input className={inputClass} value={f.subtitle} onChange={(e) => set('subtitle', e.target.value)} />
       </Field>
@@ -402,22 +403,6 @@ function VariantsEditor({ product, onSaved }: { product: AdminProduct; onSaved: 
   return (
     <section>
       <h2 className="font-display text-2xl font-bold">Sizes</h2>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {STANDARD_SIZES.map((s) => (
-          <button
-            key={s}
-            type="button"
-            onClick={() => addSize(s)}
-            disabled={rows.some((r) => r.size === s)}
-            className="h-10 min-w-11 rounded-lg border border-white/20 px-3 text-xs font-semibold text-white/80 hover:border-red-500 disabled:opacity-40"
-          >
-            + {s}
-          </button>
-        ))}
-        <button type="button" onClick={() => STANDARD_SIZES.forEach(addSize)} className="label px-2 text-white/60 underline underline-offset-4">
-          Add S to XXL
-        </button>
-      </div>
       {rows.length === 0 ? (
         <p className="mt-4 text-sm text-white/45">No sizes yet. The product stays out of the store until it has at least one size.</p>
       ) : (
@@ -449,7 +434,19 @@ function VariantsEditor({ product, onSaved }: { product: AdminProduct; onSaved: 
         </div>
       )}
       <div className="mt-3 flex gap-2">
-        <input className={`${inputClass} max-w-40`} placeholder="Other size" value={newSize} onChange={(e) => setNewSize(e.target.value)} />
+        <input
+          className={`${inputClass} max-w-40`}
+          placeholder="Size, e.g. M"
+          aria-label="New size"
+          value={newSize}
+          onChange={(e) => setNewSize(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            addSize(newSize);
+            setNewSize('');
+          }}
+        />
         <button
           type="button"
           className="btn btn-outline !h-10 !border-white/25 !text-white"
@@ -474,7 +471,12 @@ const ACCEPT = 'image/jpeg,image/png,image/webp,image/avif';
 
 function ImagesEditor({ product, onChanged }: { product: AdminProduct; onChanged: () => Promise<void> }) {
   const thumb = thumbnailImage(product);
-  const gallery = galleryImages(product);
+  const colourNames = (product.colours ?? []).map((c) => c.name);
+  // Tab: null = images shared by every colour, otherwise one colour's own images.
+  const [tab, setTab] = useState<string | null>(null);
+  const activeTab = tab !== null && colourNames.includes(tab) ? tab : null;
+  const gallery = galleryImages(product, activeTab);
+  const tabCount = (c: string | null) => galleryImages(product, c).length;
   const slotsLeft = Math.max(0, MAX_GALLERY_IMAGES - gallery.length);
   const [busy, setBusy] = useState<string | null>(null);
   const thumbRef = useRef<HTMLInputElement>(null);
@@ -521,7 +523,7 @@ function ImagesEditor({ product, onChanged }: { product: AdminProduct; onChanged
       setBusy(`Uploading ${file.name}...`);
       try {
         const { url, key } = await uploadProductImage(product.slug, file);
-        await adminApi.addImage(product.id, url, key, product.name, order++, 'gallery');
+        await adminApi.addImage(product.id, url, key, activeTab ? `${product.name} in ${activeTab}` : product.name, order++, 'gallery', activeTab);
         toast.success(`${file.name} uploaded`);
       } catch (e) {
         toast.error(getErrorMessage(e));
@@ -557,7 +559,6 @@ function ImagesEditor({ product, onChanged }: { product: AdminProduct; onChanged
     <section className="space-y-8">
       <div>
         <h2 className="font-display text-2xl font-bold">Images</h2>
-        <p className="mt-1 text-xs text-white/45">Uploads are resized to WebP and stored on Cloudflare R2.</p>
         {busy && <p className="label mt-3 text-white/50">{busy}</p>}
       </div>
 
@@ -600,7 +601,8 @@ function ImagesEditor({ product, onChanged }: { product: AdminProduct; onChanged
               Product images <span className="text-white/45">{gallery.length} / {MAX_GALLERY_IMAGES}</span>
             </h3>
             <p className="mt-1 text-xs text-white/45">
-              Product page gallery. The first is the large image, the rest show below it. Shoppers click one to bring it to the front.
+              Product page gallery, up to {MAX_GALLERY_IMAGES} per colour. The first is the large image. When a shopper picks a colour, its images
+              show; a colour without its own images shows the "All colours" ones.
             </p>
           </div>
           <label className={`btn btn-red shrink-0 ${busy || slotsLeft === 0 ? 'opacity-50 pointer-events-none' : ''}`} aria-disabled={slotsLeft === 0}>
@@ -608,9 +610,35 @@ function ImagesEditor({ product, onChanged }: { product: AdminProduct; onChanged
             <input ref={galleryRef} type="file" accept={ACCEPT} multiple disabled={slotsLeft === 0} className="sr-only" onChange={(e) => void uploadGallery(e.target.files)} />
           </label>
         </div>
+        {colourNames.length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Images for colour">
+            {[null, ...colourNames].map((c) => {
+              const hex = c ? product.colours?.find((x) => x.name === c)?.hex : undefined;
+              const selected = activeTab === c;
+              return (
+                <button
+                  key={c ?? '__all'}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setTab(c)}
+                  className={`inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition-colors ${
+                    selected ? 'border-red-500 bg-red-500/10 text-white' : 'border-white/20 text-white/70 hover:border-white/40'
+                  }`}
+                >
+                  {hex && <span className="h-3.5 w-3.5 rounded-full border border-white/30" style={{ background: hex }} />}
+                  {c ?? 'All colours'}
+                  <span className="text-white/45">{tabCount(c)}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         {gallery.length === 0 ? (
           <p className="mt-4 text-sm text-white/45">
-            No product images yet. {thumb ? 'The thumbnail is shown on the product page until you add some.' : 'The product stays out of the store until it has at least one image.'}
+            {activeTab
+              ? `No ${activeTab} images yet. Shoppers who pick ${activeTab} see the "All colours" images.`
+              : `No product images yet. ${thumb ? 'The thumbnail is shown on the product page until you add some.' : 'The product stays out of the store until it has at least one image.'}`}
           </p>
         ) : (
           <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4">

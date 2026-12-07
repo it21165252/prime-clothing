@@ -54,9 +54,11 @@ export function thumbnailImage(product: AdminProduct) {
   return (product.images ?? []).find((i) => i.role === 'thumbnail');
 }
 
-/** Gallery rows (product page images) in display order. */
-export function galleryImages(product: AdminProduct) {
-  return (product.images ?? []).filter((i) => i.role !== 'thumbnail').sort(byImageOrder);
+/** Gallery rows (product page images) in display order. `colour` null = shared images; omit for all. */
+export function galleryImages(product: AdminProduct, colour?: string | null) {
+  return (product.images ?? [])
+    .filter((i) => i.role !== 'thumbnail' && (colour === undefined || (i.colour ?? null) === colour))
+    .sort(byImageOrder);
 }
 
 /** URL to show for a product in admin lists: the thumbnail, else the first gallery image. */
@@ -96,6 +98,17 @@ export const adminApi = {
     return data.id as string;
   },
 
+  /** `base`, or `base-2`, `base-3`... if a product already uses it. */
+  async uniqueSlug(base: string): Promise<string> {
+    const { data, error } = await getSupabase().from('pc_products').select('slug').like('slug', `${base}%`);
+    fail(error);
+    const taken = new Set((data ?? []).map((r) => r.slug as string));
+    if (!taken.has(base)) return base;
+    let n = 2;
+    while (taken.has(`${base}-${n}`)) n++;
+    return `${base}-${n}`;
+  },
+
   async updateProduct(id: string, input: ProductInput): Promise<void> {
     const { error } = await getSupabase().from('pc_products').update(input).eq('id', id);
     fail(error);
@@ -122,10 +135,24 @@ export const adminApi = {
   },
 
   /** Gallery image (max 4 per product, enforced by a trigger) or the single thumbnail. */
-  async addImage(productId: string, url: string, r2Key: string | null, alt: string, sortOrder: number, role: ProductImageRole = 'gallery'): Promise<void> {
+  async addImage(
+    productId: string,
+    url: string,
+    r2Key: string | null,
+    alt: string,
+    sortOrder: number,
+    role: ProductImageRole = 'gallery',
+    colour: string | null = null,
+  ): Promise<void> {
     const { error } = await getSupabase()
       .from('pc_product_images')
-      .insert({ product_id: productId, url, r2_key: r2Key, alt, sort_order: sortOrder, role });
+      .insert({ product_id: productId, url, r2_key: r2Key, alt, sort_order: sortOrder, role, ...(colour ? { colour } : {}) });
+    fail(error);
+  },
+
+  /** Keep colour images attached when a colour is renamed (to = new name) or removed (to = null: they become shared). */
+  async moveColourImages(productId: string, from: string, to: string | null): Promise<void> {
+    const { error } = await getSupabase().from('pc_product_images').update({ colour: to }).eq('product_id', productId).eq('colour', from);
     fail(error);
   },
 

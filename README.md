@@ -34,7 +34,7 @@ Every Prime Clothing object is still prefixed `pc_`. The public project URL and 
 | --- | --- |
 | `pc_categories` | Product types (tees, hoodies, jackets, ...) |
 | `pc_products` | Catalogue (price, colours, copy, flags, `is_active`) |
-| `pc_product_images` | Images per product (R2 URLs for uploads), each with a `role`: one `thumbnail` (cards, search, bag, order snapshot) and up to 4 `gallery` images (product page: one large, the rest below; clicking one rotates it to the front). Without a thumbnail the first gallery image is used |
+| `pc_product_images` | Images per product (R2 URLs for uploads), each with a `role`: one `thumbnail` (cards, search, bag, order snapshot) and up to 4 `gallery` images per colour (product page: one large, the rest below; clicking one rotates it to the front). A gallery image's `colour` ties it to one of the product's colours, so picking that colour on the product page shows its images; `colour` null = shared by all colours. Without a thumbnail the first gallery image is used |
 | `pc_product_variants` | Sizes, each available or not (`is_available`). Stock is not tracked; the old `stock` and `sku` columns are no longer used |
 | `pc_profiles` | Customer name and phone (created lazily by `pc_ensure_profile()`, no auth triggers) |
 | `pc_orders`, `pc_order_items` | Orders, created only through `pc_place_order()` (server-side prices and totals, size availability check, cash on delivery or bank transfer) |
@@ -79,7 +79,8 @@ Apply only the new files; do **not** run `supabase db push`, which pushes the wh
 | `20261205000500_pc_admin_users.sql` | Admin user list and grant/revoke admin | Applied |
 | `20261205000600_pc_homepage_sections.sql` | Curated homepage rails | Applied |
 | `20261205000700_pc_size_availability.sql` | Per-size `is_available`, order function without stock | Applied |
-| `20261207000800_pc_image_roles.sql` | Image `role` (thumbnail / gallery), max 4 gallery images, thumbnail in orders | **Pending** |
+| `20261207000800_pc_image_roles.sql` | Image `role` (thumbnail / gallery), max 4 gallery images, thumbnail in orders | Applied |
+| `20261207000900_pc_image_colours.sql` | Image `colour`: gallery images per colour (max 4 each), null = shared by all colours | **Pending** |
 
 When you apply one, change its status here in the same commit.
 

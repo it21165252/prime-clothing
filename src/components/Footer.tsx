@@ -91,7 +91,7 @@ export function Footer() {
             ['Island-wide delivery', `Free over ${formatLKR(FREE_DELIVERY_THRESHOLD)}`],
             ['Cash on delivery', 'Pay when it arrives'],
             ['14-day exchanges', 'Size not right? Swap it'],
-            ['Secure payments', 'Visa, Mastercard, bank transfer'],
+            ['Bank transfer', 'Or pay ahead by transfer'],
           ].map(([t, s]) => (
             <div key={t}>
               <p className="label text-white">{t}</p>
@@ -146,7 +146,7 @@ export function Footer() {
         <div className="mx-auto max-w-[1600px] px-4 md:px-8 py-5 flex flex-col md:flex-row gap-3 md:items-center justify-between text-xs text-white/50">
           <p>© {new Date().getFullYear()} Prime Clothing (Pvt) Ltd. A Prime Racing company. All rights reserved.</p>
           <div className="flex items-center gap-2">
-            {['VISA', 'Mastercard', 'AMEX', 'COD', 'Bank Transfer'].map((m) => (
+            {['Cash on delivery', 'Bank Transfer'].map((m) => (
               <span key={m} className="border border-white/20 px-2 py-1 text-[10px] font-semibold tracking-wider">{m}</span>
             ))}
           </div>

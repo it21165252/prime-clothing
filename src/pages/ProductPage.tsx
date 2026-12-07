@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { categoryLabel, getProduct, getRelatedProducts, isSizeAvailable, isSoldOut, MAX_LINE_QTY, productThumbnail, type Product } from '../data/products';
+import { categoryLabel, getProduct, getRelatedProducts, isSizeAvailable, isSoldOut, MAX_LINE_QTY, galleryForColour, productThumbnail, type Product } from '../data/products';
 import { ProductGallery } from '../components/ProductGallery';
 import { useCatalog } from '../contexts/CatalogContext';
 import { useCart } from '../contexts/CartContext';
@@ -38,6 +38,8 @@ function ProductView({ product }: { product: Product }) {
   }, [product]);
 
   const colour = product.colours[colourIdx];
+  const gallery = galleryForColour(product, colour?.name);
+  const hasColourImages = Boolean(product.colourImages?.[colour?.name ?? '']?.length);
   const { products } = useCatalog();
   const related = getRelatedProducts(products, product, 4);
   const guideTab = product.category === 'pants' ? 'bottoms' : product.category === 'gloves' ? 'gloves' : 'tops';
@@ -52,7 +54,8 @@ function ProductView({ product }: { product: Product }) {
       productId: product.id,
       slug: product.slug,
       name: product.name,
-      image: productThumbnail(product),
+      // Show the chosen colour in the bag when it has its own photos.
+      image: hasColourImages ? gallery[0] : productThumbnail(product),
       price: product.price,
       colour: colour.name,
       size,
@@ -72,7 +75,7 @@ function ProductView({ product }: { product: Product }) {
       <div className="grid lg:grid-cols-[1.35fr_1fr] gap-6 lg:gap-14">
         {/* Gallery: one large image, up to three below; picking one rotates it into the large slot */}
         <div className="lg:sticky lg:top-[96px] lg:self-start">
-          <ProductGallery images={product.images} name={product.name} />
+          <ProductGallery key={gallery[0] ?? 'none'} images={gallery} name={colour ? `${product.name} in ${colour.name}` : product.name} />
         </div>
 
         {/* Info */}

@@ -54,11 +54,13 @@ export type ProductImageRow = {
   alt: string;
   sort_order: number;
   role: ProductImageRole;
+  /** Gallery image for one colour (pc_products.colours[].name); null = shared by all colours. */
+  colour?: string | null;
 };
 
 export const PRODUCT_SELECT =
   'id, slug, name, subtitle, product_group, price, compare_at_price, colours, description, details, fit_care, is_new, is_best_seller, is_active, sort_order, created_at, ' +
-  'category:pc_categories(slug, name), images:pc_product_images(id, url, r2_key, alt, sort_order, role), variants:pc_product_variants(id, size, is_available, sort_order)';
+  'category:pc_categories(slug, name), images:pc_product_images(id, url, r2_key, alt, sort_order, role, colour), variants:pc_product_variants(id, size, is_available, sort_order)';
 
 const bySort = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
 
@@ -66,7 +68,14 @@ export function rowToProduct(row: ProductRow): Product {
   const variants = [...(row.variants ?? [])].sort(bySort);
   const images = [...(row.images ?? [])].sort(bySort);
   const thumbnail = images.find((i) => i.role === 'thumbnail')?.url;
-  const gallery = images.filter((i) => i.role !== 'thumbnail').map((i) => i.url);
+  const galleryRows = images.filter((i) => i.role !== 'thumbnail');
+  const shared = galleryRows.filter((i) => !i.colour).map((i) => i.url);
+  const colourImages: Record<string, string[]> = {};
+  for (const i of galleryRows) if (i.colour) (colourImages[i.colour] ??= []).push(i.url);
+  const colours = row.colours?.length ? row.colours : [{ name: 'Default', hex: '#0a0a0a' }];
+  // Default gallery: shared images, else the first colour that has its own, else the thumbnail.
+  const firstColourSet = colours.map((c) => colourImages[c.name]).find((l) => l?.length) ?? Object.values(colourImages)[0] ?? [];
+  const gallery = shared.length ? shared : firstColourSet;
   return {
     id: row.id,
     slug: row.slug,
@@ -76,11 +85,12 @@ export function rowToProduct(row: ProductRow): Product {
     group: row.product_group,
     price: Number(row.price),
     compareAtPrice: row.compare_at_price == null ? undefined : Number(row.compare_at_price),
-    colours: row.colours?.length ? row.colours : [{ name: 'Default', hex: '#0a0a0a' }],
+    colours,
     sizes: variants.map((v) => v.size),
     thumbnail,
     // A product with only a thumbnail still gets a one-image gallery.
     images: gallery.length ? gallery : thumbnail ? [thumbnail] : [],
+    colourImages,
     description: row.description,
     details: row.details ?? [],
     fitCare: row.fit_care ?? [],
@@ -95,10 +105,15 @@ class SupabaseCatalogService implements CatalogService {
   async listProducts() {
     const query = (select: string) =>
       getSupabase().from('pc_products').select(select).eq('is_active', true).order('sort_order').order('created_at', { ascending: false });
-    let { data, error } = await query(PRODUCT_SELECT);
-    // 42703 = undefined column: the image-roles migration (pc_product_images.role) is not applied yet.
-    // Keep the store up without thumbnails until it is.
-    if (error?.code === '42703') ({ data, error } = await query(PRODUCT_SELECT.replace(', sort_order, role)', ', sort_order)')));
+    // 42703 = undefined column: a newer image migration (colour, then role) is not applied yet.
+    // Fall back to older selects so the store stays up without those features.
+    const selects = [
+      PRODUCT_SELECT,
+      PRODUCT_SELECT.replace(', role, colour)', ', role)'),
+      PRODUCT_SELECT.replace(', role, colour)', ')'),
+    ];
+    let { data, error } = await query(selects[0]);
+    for (let i = 1; error?.code === '42703' && i < selects.length; i++) ({ data, error } = await query(selects[i]));
     if (error) throw error;
     // Only list products that can actually be bought: at least one image and one size.
     return ((data ?? []) as unknown as ProductRow[])

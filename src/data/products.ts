@@ -42,8 +42,10 @@ export type Product = {
   sizes: string[];
   /** Listing image (cards, search, bag). Falls back to images[0] when not set; see productThumbnail(). */
   thumbnail?: string;
-  /** Product page gallery, up to 4: one large image with the rest below. */
+  /** Product page gallery, up to 4: one large image with the rest below. Shared by all colours. */
   images: string[];
+  /** Gallery per colour name, up to 4 each. A colour without its own images uses `images`. */
+  colourImages?: Record<string, string[]>;
   description: string;
   details: string[];
   fitCare: string[];
@@ -368,6 +370,12 @@ export const MAX_GALLERY_IMAGES = 4;
 /** The image used for cards, search results and the bag. */
 export function productThumbnail(product: Product): string {
   return product.thumbnail ?? product.images[0] ?? '';
+}
+
+/** Gallery for the selected colour: its own images, else the shared ones. */
+export function galleryForColour(product: Product, colourName: string | undefined): string[] {
+  const own = colourName ? product.colourImages?.[colourName] : undefined;
+  return own?.length ? own : product.images;
 }
 
 /** Image shown when hovering a product card: the first gallery image that is not the thumbnail. */

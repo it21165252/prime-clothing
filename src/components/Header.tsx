@@ -67,13 +67,13 @@ export function Header() {
             <Logo className="h-7 md:h-8" imgRef={headerLogoRef} style={{ opacity: ready ? 1 : 0 }} />
           </Link>
 
-          <nav className="hidden lg:flex items-center justify-center gap-8" aria-label="Main">
+          <nav className="hidden lg:flex items-center justify-center gap-5 xl:gap-8" aria-label="Main">
             {NAV_LINKS.map((l) => (
               <NavLink
                 key={l.to}
                 to={l.to}
                 className={({ isActive }) =>
-                  `label relative py-2 transition-colors hover:text-prime ${isActive ? 'text-prime' : ''}`
+                  `label relative py-2 whitespace-nowrap transition-colors hover:text-prime ${isActive ? 'text-prime' : ''}`
                 }
               >
                 {l.label}
@@ -93,7 +93,7 @@ export function Header() {
             <Link to={customer ? '/account' : '/account/login'} className="p-2" aria-label="Account">
               <UserIcon size={20} />
             </Link>
-            <button className="relative p-2 -mr-2" aria-label={`Bag, ${itemCount} items`} onClick={openDrawer}>
+            <button className="relative p-2 -mr-2" aria-label={`Bag, ${itemCount} ${itemCount === 1 ? 'item' : 'items'}`} onClick={openDrawer}>
               <BagIcon size={21} />
               {itemCount > 0 && (
                 <span className="absolute top-0.5 right-0 min-w-[18px] h-[18px] px-1 rounded-full bg-prime text-white text-[10px] font-bold flex items-center justify-center">
