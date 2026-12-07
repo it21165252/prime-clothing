@@ -193,7 +193,8 @@ function CollectionView({ mode, handle, query }: { mode: Mode; handle: string; q
 
       <div className="grid lg:grid-cols-[240px_1fr] gap-10 pt-6">
         <aside className="hidden lg:block">
-          <div className="sticky top-[150px]">
+          {/* Fits the viewport and scrolls on its own, so every filter group is reachable without scrolling the products. */}
+          <div className="sticky top-[150px] max-h-[calc(100vh-170px)] overflow-y-auto overscroll-contain pr-3 pb-6 [scrollbar-width:thin] [scrollbar-color:#d4d4d4_transparent]">
             {FilterGroups}
             {activeCount > 0 && (
               <button onClick={() => setFilters(EMPTY)} className="label mt-8 underline underline-offset-4">Clear all</button>
