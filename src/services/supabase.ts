@@ -41,19 +41,32 @@ export type ProductRow = {
   sort_order: number;
   created_at: string;
   category: { slug: string; name: string } | null;
-  images: { id: string; url: string; r2_key: string | null; alt: string; sort_order: number }[] | null;
+  images: ProductImageRow[] | null;
   variants: { id: string; size: string; is_available: boolean; sort_order: number }[] | null;
+};
+
+export type ProductImageRole = 'thumbnail' | 'gallery';
+
+export type ProductImageRow = {
+  id: string;
+  url: string;
+  r2_key: string | null;
+  alt: string;
+  sort_order: number;
+  role: ProductImageRole;
 };
 
 export const PRODUCT_SELECT =
   'id, slug, name, subtitle, product_group, price, compare_at_price, colours, description, details, fit_care, is_new, is_best_seller, is_active, sort_order, created_at, ' +
-  'category:pc_categories(slug, name), images:pc_product_images(id, url, r2_key, alt, sort_order), variants:pc_product_variants(id, size, is_available, sort_order)';
+  'category:pc_categories(slug, name), images:pc_product_images(id, url, r2_key, alt, sort_order, role), variants:pc_product_variants(id, size, is_available, sort_order)';
 
 const bySort = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
 
 export function rowToProduct(row: ProductRow): Product {
   const variants = [...(row.variants ?? [])].sort(bySort);
   const images = [...(row.images ?? [])].sort(bySort);
+  const thumbnail = images.find((i) => i.role === 'thumbnail')?.url;
+  const gallery = images.filter((i) => i.role !== 'thumbnail').map((i) => i.url);
   return {
     id: row.id,
     slug: row.slug,
@@ -65,7 +78,9 @@ export function rowToProduct(row: ProductRow): Product {
     compareAtPrice: row.compare_at_price == null ? undefined : Number(row.compare_at_price),
     colours: row.colours?.length ? row.colours : [{ name: 'Default', hex: '#0a0a0a' }],
     sizes: variants.map((v) => v.size),
-    images: images.map((i) => i.url),
+    thumbnail,
+    // A product with only a thumbnail still gets a one-image gallery.
+    images: gallery.length ? gallery : thumbnail ? [thumbnail] : [],
     description: row.description,
     details: row.details ?? [],
     fitCare: row.fit_care ?? [],
@@ -78,12 +93,12 @@ export function rowToProduct(row: ProductRow): Product {
 
 class SupabaseCatalogService implements CatalogService {
   async listProducts() {
-    const { data, error } = await getSupabase()
-      .from('pc_products')
-      .select(PRODUCT_SELECT)
-      .eq('is_active', true)
-      .order('sort_order')
-      .order('created_at', { ascending: false });
+    const query = (select: string) =>
+      getSupabase().from('pc_products').select(select).eq('is_active', true).order('sort_order').order('created_at', { ascending: false });
+    let { data, error } = await query(PRODUCT_SELECT);
+    // 42703 = undefined column: the image-roles migration (pc_product_images.role) is not applied yet.
+    // Keep the store up without thumbnails until it is.
+    if (error?.code === '42703') ({ data, error } = await query(PRODUCT_SELECT.replace(', sort_order, role)', ', sort_order)')));
     if (error) throw error;
     // Only list products that can actually be bought: at least one image and one size.
     return ((data ?? []) as unknown as ProductRow[])

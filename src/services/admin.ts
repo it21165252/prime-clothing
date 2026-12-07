@@ -4,7 +4,7 @@
  */
 import { getSupabase } from '../lib/supabase';
 import { invokeAdminFunction } from '../lib/adminFunctions';
-import { ORDER_SELECT, PRODUCT_SELECT, orderFromRow, type OrderRow, type ProductRow } from './supabase';
+import { ORDER_SELECT, PRODUCT_SELECT, orderFromRow, type OrderRow, type ProductImageRole, type ProductRow } from './supabase';
 import type { CategoryInfo, HomepageSectionKey, Order, OrderStatus } from './types';
 import type { ProductColour } from '../data/products';
 
@@ -46,6 +46,23 @@ function fail(error: { message: string } | null): asserts error is null {
 }
 
 export const STANDARD_SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
+
+const byImageOrder = (a: { sort_order: number }, b: { sort_order: number }) => a.sort_order - b.sort_order;
+
+/** The product's thumbnail row, if one was uploaded. */
+export function thumbnailImage(product: AdminProduct) {
+  return (product.images ?? []).find((i) => i.role === 'thumbnail');
+}
+
+/** Gallery rows (product page images) in display order. */
+export function galleryImages(product: AdminProduct) {
+  return (product.images ?? []).filter((i) => i.role !== 'thumbnail').sort(byImageOrder);
+}
+
+/** URL to show for a product in admin lists: the thumbnail, else the first gallery image. */
+export function adminThumbnailUrl(product: AdminProduct): string | undefined {
+  return thumbnailImage(product)?.url ?? galleryImages(product)[0]?.url;
+}
 
 export const adminApi = {
   async listCategories(): Promise<CategoryInfo[]> {
@@ -104,8 +121,11 @@ export const adminApi = {
     fail(error);
   },
 
-  async addImage(productId: string, url: string, r2Key: string | null, alt: string, sortOrder: number): Promise<void> {
-    const { error } = await getSupabase().from('pc_product_images').insert({ product_id: productId, url, r2_key: r2Key, alt, sort_order: sortOrder });
+  /** Gallery image (max 4 per product, enforced by a trigger) or the single thumbnail. */
+  async addImage(productId: string, url: string, r2Key: string | null, alt: string, sortOrder: number, role: ProductImageRole = 'gallery'): Promise<void> {
+    const { error } = await getSupabase()
+      .from('pc_product_images')
+      .insert({ product_id: productId, url, r2_key: r2Key, alt, sort_order: sortOrder, role });
     fail(error);
   },
 

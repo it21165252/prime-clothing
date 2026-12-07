@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
 import { toast } from 'sonner';
-import { categoryLabel, getProduct, getRelatedProducts, isSizeAvailable, isSoldOut, MAX_LINE_QTY, type Product } from '../data/products';
+import { categoryLabel, getProduct, getRelatedProducts, isSizeAvailable, isSoldOut, MAX_LINE_QTY, productThumbnail, type Product } from '../data/products';
+import { ProductGallery } from '../components/ProductGallery';
 import { useCatalog } from '../contexts/CatalogContext';
 import { useCart } from '../contexts/CartContext';
 import { formatLKR, FREE_DELIVERY_THRESHOLD } from '../lib/format';
 import { Accordion } from '../components/Accordion';
 import { SizeGuideModal } from '../components/SizeGuide';
 import { ProductCard } from '../components/ProductCard';
-import { ChevronLeft, ChevronRight, RulerIcon, ReturnIcon, TruckIcon } from '../components/Icons';
+import { RulerIcon, ReturnIcon, TruckIcon } from '../components/Icons';
 import NotFoundPage from './NotFoundPage';
 import { ProductPageSkeleton } from '../components/ProductSkeleton';
 
@@ -27,7 +27,6 @@ function ProductView({ product }: { product: Product }) {
   const { addItem, openDrawer } = useCart();
   const [colourIdx, setColourIdx] = useState(0);
   const [size, setSize] = useState<string | null>(product.sizes.length === 1 ? product.sizes[0] : null);
-  const [imageIdx, setImageIdx] = useState(0);
   const [guideOpen, setGuideOpen] = useState(false);
   const [sizeError, setSizeError] = useState(false);
 
@@ -53,7 +52,7 @@ function ProductView({ product }: { product: Product }) {
       productId: product.id,
       slug: product.slug,
       name: product.name,
-      image: product.images[0],
+      image: productThumbnail(product),
       price: product.price,
       colour: colour.name,
       size,
@@ -63,8 +62,6 @@ function ProductView({ product }: { product: Product }) {
     openDrawer();
   };
 
-  const go = (d: 1 | -1) => setImageIdx((i) => (i + d + product.images.length) % product.images.length);
-
   return (
     <div className="mx-auto max-w-[1600px] md:px-8 pb-20">
       <nav className="hidden md:block label !text-[0.62rem] text-neutral-400 py-5" aria-label="Breadcrumb">
@@ -73,42 +70,9 @@ function ProductView({ product }: { product: Product }) {
       </nav>
 
       <div className="grid lg:grid-cols-[1.35fr_1fr] gap-6 lg:gap-14">
-        {/* Gallery: swipe carousel on mobile, stacked grid on desktop */}
-        <div>
-          <div className="relative md:hidden aspect-[4/5] bg-mist overflow-hidden">
-            <AnimatePresence initial={false} mode="popLayout">
-              <motion.img
-                key={imageIdx}
-                src={product.images[imageIdx]}
-                alt={`${product.name} image ${imageIdx + 1}`}
-                className="absolute inset-0 w-full h-full object-cover"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.3 }}
-                drag="x"
-                dragConstraints={{ left: 0, right: 0 }}
-                onDragEnd={(_, info) => {
-                  if (info.offset.x < -50) go(1);
-                  else if (info.offset.x > 50) go(-1);
-                }}
-              />
-            </AnimatePresence>
-            <button onClick={() => go(-1)} aria-label="Previous image" className="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 bg-white/90 flex items-center justify-center"><ChevronLeft size={18} /></button>
-            <button onClick={() => go(1)} aria-label="Next image" className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 bg-white/90 flex items-center justify-center"><ChevronRight size={18} /></button>
-            <div className="absolute bottom-3 inset-x-0 flex justify-center gap-1.5">
-              {product.images.map((_, i) => (
-                <span key={i} className={`h-0.5 w-6 ${i === imageIdx ? 'bg-ink' : 'bg-white/80'}`} />
-              ))}
-            </div>
-          </div>
-          <div className="hidden md:grid grid-cols-2 gap-2">
-            {product.images.map((src, i) => (
-              <div key={src} className={`bg-mist overflow-hidden ${product.images.length % 2 === 1 && i === 0 ? 'col-span-2' : ''}`}>
-                <img src={src} alt={`${product.name} image ${i + 1}`} className="w-full aspect-[4/5] object-cover" loading={i < 2 ? 'eager' : 'lazy'} />
-              </div>
-            ))}
-          </div>
+        {/* Gallery: one large image, up to three below; picking one rotates it into the large slot */}
+        <div className="lg:sticky lg:top-[96px] lg:self-start">
+          <ProductGallery images={product.images} name={product.name} />
         </div>
 
         {/* Info */}

@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { AdminSearchInput } from '../../components/admin/AdminSearchInput';
 import { useCatalog } from '../../contexts/CatalogContext';
 import { getErrorMessage } from '../../lib/errorMessage';
-import { adminApi, type AdminProduct, type HomepageSectionKey } from '../../services/admin';
+import { adminApi, adminThumbnailUrl, type AdminProduct, type HomepageSectionKey } from '../../services/admin';
 
 const SECTIONS: { key: HomepageSectionKey; title: string; fallback: string }[] = [
   {
@@ -18,9 +18,6 @@ const SECTIONS: { key: HomepageSectionKey; title: string; fallback: string }[] =
   },
 ];
 
-function thumb(product: AdminProduct): string | undefined {
-  return [...(product.images ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0]?.url;
-}
 
 export default function HomepagePage() {
   const { refresh } = useCatalog();
@@ -153,7 +150,7 @@ function SectionEditor({
               <p className="px-3 py-3 text-sm text-white/45">No matching products to add.</p>
             ) : (
               suggestions.map((product) => {
-                const img = thumb(product);
+                const img = adminThumbnailUrl(product);
                 return (
                   <button
                     key={product.id}
@@ -180,7 +177,7 @@ function SectionEditor({
       ) : (
         <ol className="space-y-2">
           {rows.map((product, index) => {
-            const img = thumb(product);
+            const img = adminThumbnailUrl(product);
             return (
               <li key={product.id} className="flex items-center gap-3 rounded-lg border border-white/10 bg-[#0c0c0c] px-3 py-2">
                 <span className="w-6 shrink-0 text-xs text-white/35">{index + 1}</span>

@@ -19,7 +19,7 @@ npm run dev -- --port 5174
 | `/search?q=` | Search results (same grid and filters) |
 | `/products/:slug` | Product page: gallery, colour, size, size guide, add to bag, accordions, related products |
 | `/cart` | Bag page (the bag drawer opens from the header) |
-| `/checkout` | Checkout (cash on delivery, bank transfer, card placeholder) |
+| `/checkout` | Checkout (cash on delivery or bank transfer) |
 | `/order-confirmation/:id` | Order confirmation |
 | `/account/login` | Sign in / join |
 | `/account` | Profile with order history and details |
@@ -34,22 +34,25 @@ Every Prime Clothing object is still prefixed `pc_`. The public project URL and 
 | --- | --- |
 | `pc_categories` | Product types (tees, hoodies, jackets, ...) |
 | `pc_products` | Catalogue (price, colours, copy, flags, `is_active`) |
-| `pc_product_images` | Ordered images per product (R2 URLs for uploads) |
-| `pc_product_variants` | Sizes with stock and optional SKU |
+| `pc_product_images` | Images per product (R2 URLs for uploads), each with a `role`: one `thumbnail` (cards, search, bag, order snapshot) and up to 4 `gallery` images (product page: one large, the rest below; clicking one rotates it to the front). Without a thumbnail the first gallery image is used |
+| `pc_product_variants` | Sizes, each available or not (`is_available`). Stock is not tracked; the old `stock` and `sku` columns are no longer used |
 | `pc_profiles` | Customer name and phone (created lazily by `pc_ensure_profile()`, no auth triggers) |
-| `pc_orders`, `pc_order_items` | Orders, created only through `pc_place_order()` (server-side prices, totals and stock) |
+| `pc_orders`, `pc_order_items` | Orders, created only through `pc_place_order()` (server-side prices and totals, size availability check, cash on delivery or bank transfer) |
+| `pc_homepage_sections`, `pc_homepage_section_items` | Admin-curated New Arrivals and Best Sellers rails. An empty rail falls back to newest / most ordered products |
 | `pc_admins` | Prime Clothing admins; `pc_is_admin()` is used by RLS and the upload function |
 | `pc_newsletter_subscribers` | Coming Soon and footer signups |
 | `pc_get_order()` | Order confirmation lookup (owner, admin, or guest order by its random id) |
+| `pc_list_profiles()`, `pc_set_admin()` | Admin-only user list and grant/revoke admin |
 | Edge Function `pc-r2-upload` | Presigned uploads to the Cloudflare R2 bucket `primeclothing` (https://primeclothing.adastra.lk), admins only |
+| Edge Function `pc-admin-create-user` | Admins create customer or admin accounts from User Management (uses the built-in service role key) |
 
 - SQL lives in `supabase/migrations/` and is applied directly to the project (named `pc_*` migrations). Do not run `supabase db push`
   against this shared project.
 - `src/services/index.ts` is the switch point. The built-in public URL and anon key select `src/services/supabase.ts`.
   Clear both env vars and the defaults only if you need the localStorage demo (`src/services/mock.ts`).
 - `src/data/products.ts` is the demo catalogue and the source of the seed (`20261205000300_pc_seed_products.sql`).
-- `/admin` (Prime Clothing admins only): product CRUD, sizes and stock, image upload and reorder via R2, orders and status.
-  Cancelling an order puts its stock back.
+- `/admin` (Prime Clothing admins only): dashboard, product CRUD with per-size availability, image upload and reorder via R2,
+  orders and status, user management (create users, grant or revoke admin), and homepage rail curation.
 - To make someone an admin after they have signed up once, run in the SQL editor:
   `insert into public.pc_admins (user_id) select id from auth.users where lower(email) = 'person@example.com';`
   The first owner account should use `gihansudeeparandimal@gmail.com`.

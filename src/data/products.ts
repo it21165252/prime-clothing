@@ -40,6 +40,9 @@ export type Product = {
   compareAtPrice?: number;
   colours: ProductColour[];
   sizes: string[];
+  /** Listing image (cards, search, bag). Falls back to images[0] when not set; see productThumbnail(). */
+  thumbnail?: string;
+  /** Product page gallery, up to 4: one large image with the rest below. */
   images: string[];
   description: string;
   details: string[];
@@ -358,6 +361,20 @@ export function getRelatedProducts(list: Product[], product: Product, limit = 4)
 
 /** Max units of one size per order line (matches pc_place_order). */
 export const MAX_LINE_QTY = 20;
+
+/** Most gallery images a product can have (enforced in pc_product_images too). */
+export const MAX_GALLERY_IMAGES = 4;
+
+/** The image used for cards, search results and the bag. */
+export function productThumbnail(product: Product): string {
+  return product.thumbnail ?? product.images[0] ?? '';
+}
+
+/** Image shown when hovering a product card: the first gallery image that is not the thumbnail. */
+export function productHoverImage(product: Product): string | undefined {
+  const thumb = productThumbnail(product);
+  return product.images.find((src) => src !== thumb);
+}
 
 export function isSizeAvailable(product: Product, size: string): boolean {
   return !product.unavailableSizes?.includes(size);

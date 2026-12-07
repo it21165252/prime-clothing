@@ -7,16 +7,13 @@ import { formatLKR } from '../../lib/format';
 import { getErrorMessage } from '../../lib/errorMessage';
 import { deleteR2Object } from '../../lib/r2Upload';
 import { useCatalog } from '../../contexts/CatalogContext';
-import { adminApi, STANDARD_SIZES, type AdminProduct } from '../../services/admin';
+import { adminApi, adminThumbnailUrl, STANDARD_SIZES, type AdminProduct } from '../../services/admin';
 import type { CategoryInfo } from '../../services';
 
 function sortedVariants(product: AdminProduct) {
   return [...(product.variants ?? [])].sort((a, b) => a.sort_order - b.sort_order);
 }
 
-function mainImage(product: AdminProduct): string | undefined {
-  return [...(product.images ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0]?.url;
-}
 
 export default function ProductManagementPage() {
   const navigate = useNavigate();
@@ -99,7 +96,7 @@ export default function ProductManagementPage() {
           <tbody>
             {filtered.map((product) => {
               const variants = sortedVariants(product);
-              const img = mainImage(product);
+              const img = adminThumbnailUrl(product);
               return (
                 <tr key={product.id} className="border-t border-white/10">
                   <td className="px-4 py-3">

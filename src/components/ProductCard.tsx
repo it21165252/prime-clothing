@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { Product } from '../data/products';
-import { isSizeAvailable, isSoldOut, MAX_LINE_QTY } from '../data/products';
+import { isSizeAvailable, isSoldOut, MAX_LINE_QTY, productHoverImage, productThumbnail } from '../data/products';
 import { useCart } from '../contexts/CartContext';
 import { formatLKR } from '../lib/format';
 import { PlusIcon } from './Icons';
@@ -11,13 +11,15 @@ export function ProductCard({ product, priority = false }: { product: Product; p
   const { addItem, openDrawer } = useCart();
   const [quickOpen, setQuickOpen] = useState(false);
   const colour = product.colours[0];
+  const thumb = productThumbnail(product);
+  const hoverImage = productHoverImage(product);
 
   const quickAdd = (size: string) => {
     addItem({
       productId: product.id,
       slug: product.slug,
       name: product.name,
-      image: product.images[0],
+      image: thumb,
       price: product.price,
       colour: colour.name,
       size,
@@ -40,7 +42,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
           {zoomOnHover ? (
             // Hoodies: one shot of the garment; hover zooms into the back print instead of swapping images.
             <img
-              src={product.images[0]}
+              src={thumb}
               alt={product.name}
               loading={priority ? 'eager' : 'lazy'}
               className="absolute inset-0 w-full h-full object-cover origin-[56%_34%] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.22] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
@@ -48,14 +50,14 @@ export function ProductCard({ product, priority = false }: { product: Product; p
           ) : (
             <>
               <img
-                src={product.images[0]}
+                src={thumb}
                 alt={product.name}
                 loading={priority ? 'eager' : 'lazy'}
-                className="absolute inset-0 w-full h-full object-cover transition-opacity duration-500 group-hover:opacity-0"
+                className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${hoverImage ? 'group-hover:opacity-0' : ''}`}
               />
-              {product.images[1] && (
+              {hoverImage && (
                 <img
-                  src={product.images[1]}
+                  src={hoverImage}
                   alt=""
                   aria-hidden
                   loading="lazy"

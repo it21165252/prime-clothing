@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { adminApi, STANDARD_SIZES, type AdminProduct, type ProductInput, type VariantInput } from '../../services/admin';
+import { adminApi, galleryImages, STANDARD_SIZES, thumbnailImage, type AdminProduct, type ProductInput, type VariantInput } from '../../services/admin';
+import { MAX_GALLERY_IMAGES } from '../../data/products';
 import type { CategoryInfo } from '../../services';
 import { useCatalog } from '../../contexts/CatalogContext';
 import { deleteR2Object, uploadProductImage } from '../../lib/r2Upload';
@@ -467,97 +468,174 @@ function VariantsEditor({ product, onSaved }: { product: AdminProduct; onSaved: 
   );
 }
 
-function ImagesEditor({ product, onChanged }: { product: AdminProduct; onChanged: () => Promise<void> }) {
-  const images = [...(product.images ?? [])].sort((a, b) => a.sort_order - b.sort_order);
-  const [busy, setBusy] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+type ImageRow = NonNullable<AdminProduct['images']>[number];
 
-  const upload = async (files: FileList | null) => {
-    if (!files?.length) return;
-    let order = images.length ? Math.max(...images.map((i) => i.sort_order)) + 1 : 0;
-    for (const file of Array.from(files)) {
+const ACCEPT = 'image/jpeg,image/png,image/webp,image/avif';
+
+function ImagesEditor({ product, onChanged }: { product: AdminProduct; onChanged: () => Promise<void> }) {
+  const thumb = thumbnailImage(product);
+  const gallery = galleryImages(product);
+  const slotsLeft = Math.max(0, MAX_GALLERY_IMAGES - gallery.length);
+  const [busy, setBusy] = useState<string | null>(null);
+  const thumbRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
+
+  const run = async (label: string, fn: () => Promise<void>) => {
+    setBusy(label);
+    try {
+      await fn();
+    } catch (e) {
+      toast.error(getErrorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** Replace the thumbnail: upload the new file, drop the old row (one thumbnail per product), insert the new one. */
+  const uploadThumbnail = async (files: FileList | null) => {
+    const file = files?.[0];
+    if (thumbRef.current) thumbRef.current.value = '';
+    if (!file) return;
+    await run(`Uploading ${file.name}...`, async () => {
+      const { url, key } = await uploadProductImage(product.slug, file);
+      if (thumb) {
+        await adminApi.deleteImage(thumb.id);
+        if (thumb.r2_key) await deleteR2Object(thumb.r2_key).catch(() => undefined);
+      }
+      await adminApi.addImage(product.id, url, key, product.name, 0, 'thumbnail');
+      toast.success('Thumbnail updated');
+      await onChanged();
+    });
+  };
+
+  const uploadGallery = async (files: FileList | null) => {
+    const picked = Array.from(files ?? []);
+    if (galleryRef.current) galleryRef.current.value = '';
+    if (!picked.length) return;
+    if (picked.length > slotsLeft) {
+      toast.error(`Only ${slotsLeft} more product image${slotsLeft === 1 ? '' : 's'} allowed (max ${MAX_GALLERY_IMAGES}). Uploading the first ${slotsLeft}.`);
+    }
+    const batch = picked.slice(0, slotsLeft);
+    let order = gallery.length ? Math.max(...gallery.map((i) => i.sort_order)) + 1 : 0;
+    for (const file of batch) {
       setBusy(`Uploading ${file.name}...`);
       try {
         const { url, key } = await uploadProductImage(product.slug, file);
-        await adminApi.addImage(product.id, url, key, product.name, order++);
+        await adminApi.addImage(product.id, url, key, product.name, order++, 'gallery');
         toast.success(`${file.name} uploaded`);
       } catch (e) {
         toast.error(getErrorMessage(e));
       }
     }
     setBusy(null);
-    if (fileRef.current) fileRef.current.value = '';
     await onChanged();
   };
 
-  const move = async (idx: number, dir: -1 | 1) => {
-    const next = [...images];
+  const move = (idx: number, dir: -1 | 1) => {
+    const next = [...gallery];
     const j = idx + dir;
     if (j < 0 || j >= next.length) return;
     [next[idx], next[j]] = [next[j], next[idx]];
-    setBusy('Saving order...');
-    try {
+    void run('Saving order...', async () => {
       await adminApi.reorderImages(next.map((i) => i.id));
       await onChanged();
-    } catch (e) {
-      toast.error(getErrorMessage(e));
-    } finally {
-      setBusy(null);
-    }
+    });
   };
 
-  const remove = async (img: (typeof images)[number]) => {
-    if (!window.confirm('Remove this image?')) return;
-    setBusy('Removing...');
-    try {
+  const remove = (img: ImageRow, what: string) => {
+    if (!window.confirm(`Remove this ${what}?`)) return;
+    void run('Removing...', async () => {
       await adminApi.deleteImage(img.id);
       if (img.r2_key) await deleteR2Object(img.r2_key).catch(() => undefined);
       await onChanged();
-    } catch (e) {
-      toast.error(getErrorMessage(e));
-    } finally {
-      setBusy(null);
-    }
+    });
   };
 
+  const fallbackThumb = !thumb && gallery[0];
+
   return (
-    <section>
-      <div className="flex items-end justify-between gap-4">
-        <div>
-          <h2 className="font-display text-2xl font-bold">Images</h2>
-          <p className="mt-1 text-xs text-white/45">First image is the main photo, second shows on hover. Uploads are resized to WebP and stored on Cloudflare R2.</p>
-        </div>
-        <label className={`btn btn-red shrink-0 ${busy ? 'opacity-50 pointer-events-none' : ''}`}>
-          Upload
-          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple className="sr-only" onChange={(e) => void upload(e.target.files)} />
-        </label>
+    <section className="space-y-8">
+      <div>
+        <h2 className="font-display text-2xl font-bold">Images</h2>
+        <p className="mt-1 text-xs text-white/45">Uploads are resized to WebP and stored on Cloudflare R2.</p>
+        {busy && <p className="label mt-3 text-white/50">{busy}</p>}
       </div>
-      {busy && <p className="label mt-3 text-white/50">{busy}</p>}
-      {images.length === 0 ? (
-        <p className="mt-4 text-sm text-white/45">No images yet. The product stays out of the store until it has at least one image.</p>
-      ) : (
+
+      {/* Thumbnail */}
+      <div>
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <h3 className="label text-white/80">Thumbnail</h3>
+            <p className="mt-1 text-xs text-white/45">Shown on product cards, search results and in the bag. One per product.</p>
+          </div>
+          <label className={`btn btn-red shrink-0 ${busy ? 'opacity-50 pointer-events-none' : ''}`}>
+            {thumb ? 'Replace' : 'Upload'}
+            <input ref={thumbRef} type="file" accept={ACCEPT} className="sr-only" onChange={(e) => void uploadThumbnail(e.target.files)} />
+          </label>
+        </div>
         <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4">
-          {images.map((img, i) => (
-            <figure key={img.id} className="relative">
-              <img src={img.url} alt={img.alt} className="aspect-[4/5] w-full bg-white/5 object-cover" />
-              {i === 0 && <span className="absolute left-1.5 top-1.5 bg-red-500 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">Main</span>}
-              <figcaption className="mt-1.5 flex items-center justify-between">
-                <span className="flex gap-1">
-                  <button type="button" onClick={() => void move(i, -1)} disabled={i === 0 || !!busy} className="flex h-7 w-7 items-center justify-center border border-white/20 text-white/70 disabled:opacity-30" aria-label="Move left">
-                    <ChevronLeft size={14} />
-                  </button>
-                  <button type="button" onClick={() => void move(i, 1)} disabled={i === images.length - 1 || !!busy} className="flex h-7 w-7 items-center justify-center border border-white/20 text-white/70 disabled:opacity-30" aria-label="Move right">
-                    <ChevronRight size={14} />
-                  </button>
-                </span>
-                <button type="button" onClick={() => void remove(img)} disabled={!!busy} className="label !text-[0.6rem] text-white/45 hover:text-red-400">
+          {thumb ? (
+            <figure className="relative">
+              <img src={thumb.url} alt={thumb.alt} className="aspect-[4/5] w-full bg-white/5 object-cover" />
+              <span className="absolute left-1.5 top-1.5 bg-red-500 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">Thumbnail</span>
+              <figcaption className="mt-1.5 flex justify-end">
+                <button type="button" onClick={() => remove(thumb, 'thumbnail')} disabled={!!busy} className="label !text-[0.6rem] text-white/45 hover:text-red-400">
                   Remove
                 </button>
               </figcaption>
             </figure>
-          ))}
+          ) : (
+            <div className="col-span-2 flex aspect-[8/5] items-center justify-center border border-dashed border-white/20 p-3 text-center text-xs text-white/45 sm:col-span-1 sm:aspect-[4/5]">
+              {fallbackThumb ? 'None yet. The first product image is used until you upload one.' : 'None yet.'}
+            </div>
+          )}
         </div>
-      )}
+      </div>
+
+      {/* Gallery */}
+      <div>
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <h3 className="label text-white/80">
+              Product images <span className="text-white/45">{gallery.length} / {MAX_GALLERY_IMAGES}</span>
+            </h3>
+            <p className="mt-1 text-xs text-white/45">
+              Product page gallery. The first is the large image, the rest show below it. Shoppers click one to bring it to the front.
+            </p>
+          </div>
+          <label className={`btn btn-red shrink-0 ${busy || slotsLeft === 0 ? 'opacity-50 pointer-events-none' : ''}`} aria-disabled={slotsLeft === 0}>
+            Upload
+            <input ref={galleryRef} type="file" accept={ACCEPT} multiple disabled={slotsLeft === 0} className="sr-only" onChange={(e) => void uploadGallery(e.target.files)} />
+          </label>
+        </div>
+        {gallery.length === 0 ? (
+          <p className="mt-4 text-sm text-white/45">
+            No product images yet. {thumb ? 'The thumbnail is shown on the product page until you add some.' : 'The product stays out of the store until it has at least one image.'}
+          </p>
+        ) : (
+          <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4">
+            {gallery.map((img, i) => (
+              <figure key={img.id} className="relative">
+                <img src={img.url} alt={img.alt} className="aspect-[4/5] w-full bg-white/5 object-cover" />
+                {i === 0 && <span className="absolute left-1.5 top-1.5 bg-red-500 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">Main</span>}
+                <figcaption className="mt-1.5 flex items-center justify-between">
+                  <span className="flex gap-1">
+                    <button type="button" onClick={() => move(i, -1)} disabled={i === 0 || !!busy} className="flex h-7 w-7 items-center justify-center border border-white/20 text-white/70 disabled:opacity-30" aria-label="Move left">
+                      <ChevronLeft size={14} />
+                    </button>
+                    <button type="button" onClick={() => move(i, 1)} disabled={i === gallery.length - 1 || !!busy} className="flex h-7 w-7 items-center justify-center border border-white/20 text-white/70 disabled:opacity-30" aria-label="Move right">
+                      <ChevronRight size={14} />
+                    </button>
+                  </span>
+                  <button type="button" onClick={() => remove(img, 'image')} disabled={!!busy} className="label !text-[0.6rem] text-white/45 hover:text-red-400">
+                    Remove
+                  </button>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

@@ -6,7 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useIntro } from '../contexts/IntroContext';
 import { Logo } from './Logo';
 import { BagIcon, CloseIcon, MenuIcon, SearchIcon, UserIcon, ArrowRight } from './Icons';
-import { searchProducts } from '../data/products';
+import { productThumbnail, searchProducts } from '../data/products';
 import { useCatalog } from '../contexts/CatalogContext';
 import { formatLKR } from '../lib/format';
 
@@ -240,7 +240,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
               {results.map((p) => (
                 <Link key={p.id} to={`/products/${p.slug}`} className="group">
                   <div className="aspect-[4/5] bg-mist overflow-hidden">
-                    <img src={p.images[0]} alt={p.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+                    <img src={productThumbnail(p)} alt={p.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
                   </div>
                   <p className="mt-2 text-sm font-semibold">{p.name}</p>
                   <p className="text-sm text-neutral-500">{formatLKR(p.price)}</p>
