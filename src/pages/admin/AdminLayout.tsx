@@ -26,7 +26,9 @@ export default function AdminLayout() {
   }, []);
 
   return (
-    <div className="h-screen overflow-hidden bg-[#0c0c0c] text-white flex">
+    // relative: hidden inputs (sr-only, absolutely positioned) in the scrolling content are clipped here
+    // instead of stretching the page and showing white below the admin.
+    <div className="relative h-screen overflow-hidden bg-[#0c0c0c] text-white flex">
       {open && <button type="button" aria-label="Close menu" className="fixed inset-0 z-40 bg-black/60 md:hidden" onClick={() => setOpen(false)} />}
       <aside
         className={`fixed z-50 h-full w-56 border-r border-white/10 bg-[#0c0c0c] md:relative md:translate-x-0 ${
