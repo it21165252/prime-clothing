@@ -4,6 +4,7 @@
  */
 import type { User } from '@supabase/supabase-js';
 import { getSupabase } from '../lib/supabase';
+import { forgetGuestOrders, rememberedGuestOrders } from '../lib/guestOrders';
 import type { Product, ProductColour } from '../data/products';
 import type {
   AuthResult,
@@ -178,6 +179,18 @@ function friendlyAuthError(message: string): string {
   return message || 'Something went wrong. Please try again.';
 }
 
+/**
+ * Attach guest orders placed on this device to the signed-in account. The server only
+ * takes orders that are still guest orders and whose email matches the account.
+ */
+async function claimRememberedOrders() {
+  const ids = rememberedGuestOrders();
+  if (!ids.length) return;
+  const { error } = await getSupabase().rpc('pc_claim_orders', { p_order_ids: ids });
+  // Keep the ids if the call failed (e.g. migration not applied yet) so a later sign-in can retry.
+  if (!error) forgetGuestOrders();
+}
+
 class SupabaseAuthService implements AuthService {
   private listeners = new Set<(c: Customer | null) => void>();
   private subscribed = false;
@@ -189,6 +202,7 @@ class SupabaseAuthService implements AuthService {
     const metaName = typeof user.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : null;
     const { data, error } = await sb.rpc('pc_ensure_profile', { p_full_name: metaName, p_phone: null });
     const profile = (error ? null : data) as ProfileRow | null;
+    await claimRememberedOrders();
     return {
       id: user.id,
       email: user.email ?? '',

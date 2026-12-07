@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { useAuth } from '../contexts/AuthContext';
 import { orderService, type Customer, type Order } from '../services';
 import { formatLKR } from '../lib/format';
+import { STATUS_LABEL, STEPS_DONE, TRACK_STEPS } from '../lib/orderStatus';
 
 const STATUS_STYLE: Record<Order['status'], string> = {
   pending: 'bg-neutral-100 text-neutral-700',
@@ -73,10 +74,11 @@ export default function ProfilePage() {
                       </p>
                     </div>
                     <div className="flex items-center gap-4">
-                      <span className={`label !text-[0.6rem] px-2.5 py-1 ${STATUS_STYLE[o.status]}`}>{o.status}</span>
+                      <span className={`label !text-[0.6rem] px-2.5 py-1 ${STATUS_STYLE[o.status]}`}>{STATUS_LABEL[o.status]}</span>
                       <span className="text-sm font-semibold">{formatLKR(o.total)}</span>
                     </div>
                   </div>
+                  <OrderTracker status={o.status} />
                   <div className="flex gap-2 mt-4">
                     {o.lines.slice(0, 5).map((l) => (
                       <img key={`${l.productId}-${l.size}-${l.colour}`} src={l.image} alt={l.name} className="w-14 aspect-[4/5] object-cover bg-mist" />
@@ -91,6 +93,25 @@ export default function ProfilePage() {
         <DetailsForm key={customer.id} customer={customer} onSave={updateProfile} />
       )}
     </div>
+  );
+}
+
+/** Four-step progress bar: Placed, Confirmed, Shipped, Delivered. */
+function OrderTracker({ status }: { status: Order['status'] }) {
+  if (status === 'cancelled') return <p className="text-xs text-neutral-500 mt-4">This order was cancelled.</p>;
+  const done = STEPS_DONE[status];
+  return (
+    <ol className="mt-4 grid grid-cols-4 gap-1.5" aria-label={`Order status: ${STATUS_LABEL[status]}`}>
+      {TRACK_STEPS.map((s, i) => (
+        <li key={s.title}>
+          <span className={`block h-1 ${i < done ? 'bg-prime' : 'bg-neutral-200'}`} aria-hidden />
+          <span className={`block mt-1.5 text-[0.65rem] font-semibold uppercase tracking-wider ${i < done ? 'text-ink' : 'text-neutral-400'}`}>
+            {s.title}
+            <span className="sr-only">{i < done ? ' (done)' : ' (upcoming)'}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 

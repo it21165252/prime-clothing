@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { FREE_DELIVERY_THRESHOLD, STANDARD_DELIVERY_FEE, formatLKR } from '../lib/format';
 import { SizeGuideContent } from '../components/SizeGuide';
 import NotFoundPage from './NotFoundPage';
+import { WHATSAPP_DISPLAY, whatsappLink } from '../config/contact';
 
 // Placeholder policy copy (demo). Replace with the client's approved wording before launch.
 const PAGES: Record<string, { title: string; body: ReactNode }> = {
@@ -42,7 +43,12 @@ const PAGES: Record<string, { title: string; body: ReactNode }> = {
         <p>Questions about an order, sizing or a product? We're here to help.</p>
         <ul>
           <li>Email: hello@primeclothing.lk</li>
-          <li>Phone / WhatsApp: +94 7X XXX XXXX</li>
+          <li>
+            Phone / WhatsApp:{' '}
+            <a href={whatsappLink('Hi Prime Clothing, I have a question.')} target="_blank" rel="noreferrer">
+              {WHATSAPP_DISPLAY}
+            </a>
+          </li>
           <li>Hours: Monday to Saturday, 9.00 am to 6.00 pm</li>
         </ul>
         <p>

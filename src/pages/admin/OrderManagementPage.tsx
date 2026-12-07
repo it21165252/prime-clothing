@@ -6,6 +6,9 @@ import { getErrorMessage } from '../../lib/errorMessage';
 import { toast } from 'sonner';
 import { adminApi, type AdminOrder } from '../../services/admin';
 import type { OrderStatus } from '../../services';
+import { whatsappToCustomer } from '../../config/contact';
+import { openInvoice } from '../../lib/invoice';
+import { WhatsAppIcon } from '../../components/Icons';
 
 const STATUS: OrderStatus[] = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'];
 const STATUS_LABEL: Record<OrderStatus, string> = {
@@ -22,6 +25,28 @@ const STATUS_STYLE: Record<OrderStatus, string> = {
   delivered: '!border-emerald-500/50 !bg-[#0f2a1f] !text-emerald-300',
   cancelled: '!border-neutral-500/50 !bg-[#222] !text-neutral-300',
 };
+
+/** Customer phone as a WhatsApp link with the order number in the message (plain text if not a mobile). */
+function CustomerPhone({ order, className = '' }: { order: AdminOrder; className?: string }) {
+  const phone = order.shipping.phone;
+  if (!phone) return null;
+  const firstName = order.shipping.fullName.split(' ')[0] || 'there';
+  const href = whatsappToCustomer(phone, `Hi ${firstName}, this is Prime Clothing about your order #${order.orderNumber}.`);
+  if (!href) return <span className={`text-white/55 ${className}`}>{phone}</span>;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Chat on WhatsApp"
+      onClick={(e) => e.stopPropagation()}
+      className={`inline-flex items-center gap-1.5 text-[#25D366] hover:underline ${className}`}
+    >
+      <WhatsAppIcon size={14} />
+      {phone}
+    </a>
+  );
+}
 
 export default function OrderManagementPage() {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
@@ -49,6 +74,10 @@ export default function OrderManagementPage() {
       return matchesStatus && (!q || haystack.includes(q));
     });
   }, [orders, query, statusFilter]);
+
+  const downloadInvoice = (order: AdminOrder) => {
+    if (!openInvoice(order)) toast.error('Allow pop-ups for this site to download the invoice.');
+  };
 
   const updateStatus = async (id: string, status: OrderStatus) => {
     try {
@@ -100,6 +129,7 @@ export default function OrderManagementPage() {
                 <td className="px-4 py-3">
                   <p className="font-medium text-white/85">{order.shipping.fullName}</p>
                   <p className="text-xs text-white/45">{order.shipping.email || order.email}</p>
+                  <CustomerPhone order={order} className="mt-0.5 text-xs" />
                 </td>
                 <td className="px-4 py-3 text-white/85">{formatLKR(order.total)}</td>
                 <td className="px-4 py-3 text-white/55">{order.paymentMethod.replace('_', ' ')}</td>
@@ -118,9 +148,14 @@ export default function OrderManagementPage() {
                 </td>
                 <td className="px-4 py-3 text-white/55">{new Date(order.createdAt).toLocaleDateString('en-LK')}</td>
                 <td className="px-4 py-3">
-                  <button type="button" className="text-red-400 hover:underline" onClick={() => setActive(order)}>
-                    View
-                  </button>
+                  <div className="flex items-center gap-4">
+                    <button type="button" className="text-red-400 hover:underline" onClick={() => setActive(order)}>
+                      View
+                    </button>
+                    <button type="button" className="text-white/70 hover:text-white hover:underline" onClick={() => downloadInvoice(order)}>
+                      Invoice
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -137,15 +172,26 @@ export default function OrderManagementPage() {
                 <p className="text-xs uppercase tracking-wider text-white/45">Order #{active.orderNumber}</p>
                 <h2 className="mt-1 text-xl font-semibold text-white/90">{active.shipping.fullName}</h2>
               </div>
-              <button type="button" className="text-white/60 hover:text-white" onClick={() => setActive(null)}>
-                Close
-              </button>
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  className="rounded-md border border-white/15 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-white/85 hover:bg-white/10"
+                  onClick={() => downloadInvoice(active)}
+                >
+                  Download invoice
+                </button>
+                <button type="button" className="text-white/60 hover:text-white" onClick={() => setActive(null)}>
+                  Close
+                </button>
+              </div>
             </div>
 
             <div className="mt-5 grid gap-5 md:grid-cols-2">
               <div className="space-y-2 text-sm text-white/75">
                 <p>{active.shipping.email || active.email}</p>
-                <p>{active.shipping.phone}</p>
+                <p>
+                  <CustomerPhone order={active} />
+                </p>
                 <p>
                   {active.shipping.addressLine1}, {active.shipping.city}, {active.shipping.district}
                 </p>

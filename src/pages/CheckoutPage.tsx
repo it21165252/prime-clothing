@@ -6,6 +6,11 @@ import { useAuth } from '../contexts/AuthContext';
 import { orderService, type PaymentMethod, type ShippingAddress } from '../services';
 import { deliveryFeeFor, formatLKR } from '../lib/format';
 import { getErrorMessage } from '../lib/errorMessage';
+import { rememberGuestOrder } from '../lib/guestOrders';
+import { PasswordInput } from '../components/PasswordInput';
+
+/** What happened to the optional account sign-up, shown on the confirmation page. */
+export type AccountResult = { status: 'created' | 'confirm' | 'failed'; message?: string };
 
 const DISTRICTS = [
   'Colombo', 'Gampaha', 'Kalutara', 'Kandy', 'Matale', 'Nuwara Eliya', 'Galle', 'Matara', 'Hambantota', 'Jaffna',
@@ -29,7 +34,7 @@ export default function CheckoutPage() {
 
 function CheckoutForm() {
   const { items, subtotal, clearCart } = useCart();
-  const { customer } = useAuth();
+  const { customer, signUp } = useAuth();
   const navigate = useNavigate();
   const delivery = deliveryFeeFor(subtotal);
   const total = subtotal + delivery;
@@ -48,6 +53,9 @@ function CheckoutForm() {
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<Partial<Record<keyof ShippingAddress, string>>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [createAccount, setCreateAccount] = useState(false);
+  const [password, setPassword] = useState('');
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   const set = (k: keyof ShippingAddress) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -68,7 +76,12 @@ function CheckoutForm() {
   const placeOrder = async (e: { preventDefault: () => void }) => {
     e.preventDefault();
     const er = validate();
-    const firstBad = FIELD_ORDER.find((k) => er[k]);
+    const pwError = !customer && createAccount && password.length < 6 ? 'Use at least 6 characters' : null;
+    setPasswordError(pwError);
+    // The password sits under email and mobile, so it comes before the address fields.
+    const firstShipping = FIELD_ORDER.find((k) => er[k]);
+    const firstBad =
+      firstShipping === 'email' || firstShipping === 'phone' ? firstShipping : pwError ? 'password' : firstShipping;
     if (firstBad) {
       toast.error('Please check the highlighted fields.');
       // Bring the first problem field into view (centred, clear of the sticky header) and put the cursor in it.
@@ -102,8 +115,17 @@ function CheckoutForm() {
         paymentMethod: payment,
         notes: notes.trim() || undefined,
       });
+      let account: AccountResult | undefined;
+      if (!customer) {
+        // Remember the guest order so it is added to an account when this shopper signs up or signs in.
+        rememberGuestOrder(order.id);
+        if (createAccount) {
+          const { error, notice } = await signUp(form.email, password, form.fullName);
+          account = error ? { status: 'failed', message: error } : notice ? { status: 'confirm' } : { status: 'created' };
+        }
+      }
       clearCart();
-      navigate(`/order-confirmation/${order.id}`, { replace: true });
+      navigate(`/order-confirmation/${order.id}`, { replace: true, state: { justPlaced: true, account } });
     } catch (err) {
       toast.error(getErrorMessage(err, 'Could not place your order. Please try again.'));
     } finally {
@@ -155,6 +177,45 @@ function CheckoutForm() {
               {Field({ k: 'email', label: 'Email', type: 'email', autoComplete: 'email' })}
               {Field({ k: 'phone', label: 'Mobile number', type: 'tel', autoComplete: 'tel' })}
             </div>
+            {!customer && (
+              <div className="mt-5 border border-neutral-200 p-4">
+                <label className="flex gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4 accent-[#e10600]"
+                    checked={createAccount}
+                    onChange={(e) => {
+                      setCreateAccount(e.target.checked);
+                      setPasswordError(null);
+                    }}
+                  />
+                  <span>
+                    <span className="block text-sm font-semibold">Create an account</span>
+                    <span className="block text-xs text-neutral-500 mt-0.5">Keep this order's details and track it any time. Optional.</span>
+                  </span>
+                </label>
+                {createAccount && (
+                  <label className="block mt-4">
+                    <span className="label !text-[0.65rem] block mb-1.5">Choose a password</span>
+                    <PasswordInput
+                      id="checkout-password"
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setPasswordError(null);
+                      }}
+                      autoComplete="new-password"
+                      placeholder="At least 6 characters"
+                      className={passwordError ? '!border-prime' : ''}
+                      aria-invalid={passwordError ? true : undefined}
+                      aria-describedby={passwordError ? 'checkout-password-error' : undefined}
+                    />
+                    {passwordError && <span id="checkout-password-error" className="text-xs text-prime mt-1 block">{passwordError}</span>}
+                    <span className="block text-xs text-neutral-500 mt-1.5">Your account uses the email above.</span>
+                  </label>
+                )}
+              </div>
+            )}
           </section>
 
           <section>

@@ -81,6 +81,7 @@ Apply only the new files; do **not** run `supabase db push`, which pushes the wh
 | `20261205000700_pc_size_availability.sql` | Per-size `is_available`, order function without stock | Applied |
 | `20261207000800_pc_image_roles.sql` | Image `role` (thumbnail / gallery), max 4 gallery images, thumbnail in orders | Applied |
 | `20261207000900_pc_image_colours.sql` | Image `colour`: gallery images per colour (max 4 each), null = shared by all colours | Applied |
+| `20261207001000_pc_claim_orders.sql` | `pc_claim_orders`: links guest orders placed on this device to a new account with the same email | **Pending** |
 
 When you apply one, change its status here in the same commit.
 
