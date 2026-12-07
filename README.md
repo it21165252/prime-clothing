@@ -46,8 +46,7 @@ Every Prime Clothing object is still prefixed `pc_`. The public project URL and 
 | Edge Function `pc-r2-upload` | Presigned uploads to the Cloudflare R2 bucket `primeclothing` (https://primeclothing.adastra.lk), admins only |
 | Edge Function `pc-admin-create-user` | Admins create customer or admin accounts from User Management (uses the built-in service role key) |
 
-- SQL lives in `supabase/migrations/` and is applied directly to the project (named `pc_*` migrations). Do not run `supabase db push`
-  against this shared project.
+- SQL lives in `supabase/migrations/`. See [Database migrations](#database-migrations) below for how to apply it.
 - `src/services/index.ts` is the switch point. The built-in public URL and anon key select `src/services/supabase.ts`.
   Clear both env vars and the defaults only if you need the localStorage demo (`src/services/mock.ts`).
 - `src/data/products.ts` is the demo catalogue and the source of the seed (`20261205000300_pc_seed_products.sql`).
@@ -61,6 +60,40 @@ Every Prime Clothing object is still prefixed `pc_`. The public project URL and 
   Set these in the Supabase dashboard under Edge Functions > Secrets, not in the frontend or in git.
   Bucket CORS is in `supabase/r2-cors.json`.
 - The cart persists in localStorage with colour and size variants.
+
+## Database migrations
+
+**The live database must have every migration in `supabase/migrations/` applied.** The app code expects them.
+A migration that is missing breaks or disables features (for example, without `pc_image_roles` admins cannot save
+product thumbnails). Apply new migrations **before** or together with the deploy that needs them.
+
+Apply each file once, in filename order. Every file is safe to re-run (`if not exists`, `create or replace`).
+Apply only the new files; do **not** run `supabase db push`, which pushes the whole migration history.
+
+| Migration | What it adds | Live status |
+| --- | --- | --- |
+| `20261205000100_pc_schema.sql` | Tables, RLS, grants | Applied |
+| `20261205000200_pc_functions.sql` | Profile, order and lookup RPCs | Applied |
+| `20261205000300_pc_seed_products.sql` | Demo catalogue (upserts by slug) | Applied |
+| `20261205000400_pc_tighten_grants.sql` | Drops privileges the storefront does not need | Applied |
+| `20261205000500_pc_admin_users.sql` | Admin user list and grant/revoke admin | Applied |
+| `20261205000600_pc_homepage_sections.sql` | Curated homepage rails | Applied |
+| `20261205000700_pc_size_availability.sql` | Per-size `is_available`, order function without stock | Applied |
+| `20261207000800_pc_image_roles.sql` | Image `role` (thumbnail / gallery), max 4 gallery images, thumbnail in orders | **Pending** |
+
+When you apply one, change its status here in the same commit.
+
+**How to apply** (any one of these):
+
+1. **SQL editor (simplest):** Supabase dashboard > project `wlhqutqfpblnbacowfdf` > SQL Editor > paste the file > Run.
+2. **psql:** copy the connection string from the dashboard (Connect > Session pooler), then in your own terminal
+   `psql "<connection string>" -f supabase/migrations/<file>.sql`. Keep the connection string (it holds the DB password) out of git.
+3. **Claude Code:** sign in the Supabase MCP server (`/mcp`) with the account that owns the project and ask Claude to apply the pending files.
+
+Never paste a Supabase access token into chat, an issue or a commit.
+
+**Check it worked:** the storefront loads with no `400` errors in the browser console, and for `pc_image_roles`:
+`select column_name from information_schema.columns where table_name = 'pc_product_images' and column_name = 'role';` returns one row.
 
 ## Coming Soon page
 
