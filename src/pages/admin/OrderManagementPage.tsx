@@ -8,12 +8,19 @@ import { adminApi, type AdminOrder } from '../../services/admin';
 import type { OrderStatus } from '../../services';
 
 const STATUS: OrderStatus[] = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'];
+const STATUS_LABEL: Record<OrderStatus, string> = {
+  pending: 'Pending',
+  confirmed: 'Confirmed',
+  shipped: 'Shipped',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+};
 const STATUS_STYLE: Record<OrderStatus, string> = {
-  pending: '!border-amber-500/40 !bg-amber-500/15 !text-amber-300',
-  confirmed: '!border-blue-500/40 !bg-blue-500/15 !text-blue-300',
-  shipped: '!border-cyan-500/40 !bg-cyan-500/15 !text-cyan-300',
-  delivered: '!border-emerald-500/40 !bg-emerald-500/15 !text-emerald-300',
-  cancelled: '!border-neutral-500/40 !bg-neutral-500/15 !text-neutral-300',
+  pending: '!border-amber-500/50 !bg-[#2a2210] !text-amber-300',
+  confirmed: '!border-blue-500/50 !bg-[#111c33] !text-blue-300',
+  shipped: '!border-cyan-500/50 !bg-[#0e2529] !text-cyan-300',
+  delivered: '!border-emerald-500/50 !bg-[#0f2a1f] !text-emerald-300',
+  cancelled: '!border-neutral-500/50 !bg-[#222] !text-neutral-300',
 };
 
 export default function OrderManagementPage() {
@@ -67,7 +74,7 @@ export default function OrderManagementPage() {
           <option value="all">All statuses</option>
           {STATUS.map((s) => (
             <option key={s} value={s}>
-              {s}
+              {STATUS_LABEL[s]}
             </option>
           ))}
         </DarkSelect>
@@ -104,7 +111,7 @@ export default function OrderManagementPage() {
                   >
                     {STATUS.map((s) => (
                       <option key={s} value={s}>
-                        {s}
+                        {STATUS_LABEL[s]}
                       </option>
                     ))}
                   </DarkSelect>
@@ -153,7 +160,7 @@ export default function OrderManagementPage() {
                 >
                   {STATUS.map((s) => (
                     <option key={s} value={s}>
-                      {s}
+                      {STATUS_LABEL[s]}
                     </option>
                   ))}
                 </DarkSelect>

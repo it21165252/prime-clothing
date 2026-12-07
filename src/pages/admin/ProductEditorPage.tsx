@@ -8,6 +8,7 @@ import { useCatalog } from '../../contexts/CatalogContext';
 import { deleteR2Object, uploadProductImage } from '../../lib/r2Upload';
 import { getErrorMessage } from '../../lib/errorMessage';
 import { ChevronLeft, ChevronRight } from '../../components/Icons';
+import { DarkSelect } from '../../components/admin/DarkSelect';
 
 const GROUPS: { key: ProductInput['product_group']; label: string }[] = [
   { key: 'apparel', label: 'Apparel' },
@@ -256,23 +257,23 @@ function DetailsForm({
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Category">
-          <select className={inputClass} value={f.category_id ?? ''} onChange={(e) => set('category_id', e.target.value || null)}>
+          <DarkSelect className="w-full" value={f.category_id ?? ''} onChange={(e) => set('category_id', e.target.value || null)}>
             <option value="">None</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
-          </select>
+          </DarkSelect>
         </Field>
         <Field label="Group">
-          <select className={inputClass} value={f.product_group} onChange={(e) => set('product_group', e.target.value as ProductInput['product_group'])}>
+          <DarkSelect className="w-full" value={f.product_group} onChange={(e) => set('product_group', e.target.value as ProductInput['product_group'])}>
             {GROUPS.map((g) => (
               <option key={g.key} value={g.key}>
                 {g.label}
               </option>
             ))}
-          </select>
+          </DarkSelect>
         </Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
