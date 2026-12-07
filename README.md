@@ -80,7 +80,7 @@ Apply only the new files; do **not** run `supabase db push`, which pushes the wh
 | `20261205000600_pc_homepage_sections.sql` | Curated homepage rails | Applied |
 | `20261205000700_pc_size_availability.sql` | Per-size `is_available`, order function without stock | Applied |
 | `20261207000800_pc_image_roles.sql` | Image `role` (thumbnail / gallery), max 4 gallery images, thumbnail in orders | Applied |
-| `20261207000900_pc_image_colours.sql` | Image `colour`: gallery images per colour (max 4 each), null = shared by all colours | **Pending** |
+| `20261207000900_pc_image_colours.sql` | Image `colour`: gallery images per colour (max 4 each), null = shared by all colours | Applied |
 
 When you apply one, change its status here in the same commit.
 
