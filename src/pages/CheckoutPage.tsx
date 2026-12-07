@@ -18,6 +18,9 @@ const PAYMENT_OPTIONS: { key: PaymentMethod; title: string; text: string }[] = [
   { key: 'bank_transfer', title: 'Bank transfer', text: 'We will share our bank details. Send the payment receipt to us on WhatsApp and your order ships once it clears.' },
 ];
 
+/** Checked fields in the order they appear on the page, so the first error found is the highest one. */
+const FIELD_ORDER: (keyof ShippingAddress)[] = ['email', 'phone', 'fullName', 'addressLine1', 'city'];
+
 export default function CheckoutPage() {
   const { loading } = useAuth();
   if (loading) return <div className="py-40 text-center label text-neutral-400">Loading...</div>;
@@ -59,13 +62,19 @@ function CheckoutForm() {
     if (!form.addressLine1.trim()) er.addressLine1 = 'Enter your address';
     if (!form.city.trim()) er.city = 'Enter your city';
     setErrors(er);
-    return Object.keys(er).length === 0;
+    return er;
   };
 
   const placeOrder = async (e: { preventDefault: () => void }) => {
     e.preventDefault();
-    if (!validate()) {
+    const er = validate();
+    const firstBad = FIELD_ORDER.find((k) => er[k]);
+    if (firstBad) {
       toast.error('Please check the highlighted fields.');
+      // Bring the first problem field into view (centred, clear of the sticky header) and put the cursor in it.
+      const input = document.querySelector<HTMLInputElement>(`#checkout-${firstBad}`);
+      input?.scrollIntoView({ block: 'center' });
+      input?.focus({ preventScroll: true });
       return;
     }
     if (payment === 'card') {
@@ -114,8 +123,18 @@ function CheckoutForm() {
   const Field = ({ k, label, type = 'text', autoComplete, optional }: { k: keyof ShippingAddress; label: string; type?: string; autoComplete?: string; optional?: boolean }) => (
     <label className="block">
       <span className="label !text-[0.65rem] block mb-1.5">{label}{optional && <span className="text-neutral-400 normal-case tracking-normal font-normal"> (optional)</span>}</span>
-      <input className={`input ${errors[k] ? '!border-prime' : ''}`} type={type} value={form[k] ?? ''} onChange={set(k)} autoComplete={autoComplete} />
-      {errors[k] && <span className="text-xs text-prime mt-1 block">{errors[k]}</span>}
+      <input
+        id={`checkout-${k}`}
+        name={k}
+        className={`input ${errors[k] ? '!border-prime' : ''}`}
+        type={type}
+        value={form[k] ?? ''}
+        onChange={set(k)}
+        autoComplete={autoComplete}
+        aria-invalid={errors[k] ? true : undefined}
+        aria-describedby={errors[k] ? `checkout-${k}-error` : undefined}
+      />
+      {errors[k] && <span id={`checkout-${k}-error`} className="text-xs text-prime mt-1 block">{errors[k]}</span>}
     </label>
   );
 
